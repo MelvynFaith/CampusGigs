@@ -1,0 +1,19 @@
+import 'package:dartz/dartz.dart';
+
+import '../../../../core/error/failures.dart';
+import '../entities/user_entity.dart';
+
+abstract interface class AuthRepository {
+  Future<Either<Failure, AuthSession>> login({
+    required String email,
+    required String password,
+  });
+
+  Future<Either<Failure, AuthSession>> register({
+    required String username,
+    required String email,
+    required String password,
+    required String fullName,
+    required List<String> roles,
+  });
+}

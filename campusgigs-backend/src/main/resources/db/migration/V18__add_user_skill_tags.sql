@@ -1,0 +1,2 @@
+ALTER TABLE users
+    ADD COLUMN skill_tags TEXT[] DEFAULT ARRAY[]::TEXT[];

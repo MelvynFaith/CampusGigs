@@ -1,0 +1,49 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TYPE task_status_enum AS ENUM (
+    'OPEN', 'IN_PROGRESS', 'PENDING_REVIEW', 'COMPLETED',
+    'DISPUTED', 'AUTO_DISPUTED', 'CANCELLED', 'REFUNDED',
+    'PARTIALLY_SETTLED'
+);
+
+CREATE TYPE bid_status_enum AS ENUM (
+    'SUBMITTED', 'SHORTLISTED', 'ACCEPTED', 'REJECTED', 'VOID'
+);
+
+CREATE TYPE milestone_status_enum AS ENUM (
+    'PENDING', 'DELIVERED', 'ACCEPTED', 'REVISION_REQUESTED'
+);
+
+CREATE TYPE dispute_status_enum AS ENUM (
+    'RAISED', 'UNDER_REVIEW', 'EVIDENCE_COLLECTION', 'DELIBERATING',
+    'RESOLVED_CLIENT', 'RESOLVED_FREELANCER', 'RESOLVED_PARTIAL', 'WITHDRAWN'
+);
+
+CREATE TYPE escrow_status_enum AS ENUM (
+    'LOCKED', 'PARTIALLY_RELEASED', 'RELEASED', 'REFUNDED'
+);
+
+CREATE TYPE role_name_enum AS ENUM (
+    'ROLE_CLIENT', 'ROLE_FREELANCER', 'ROLE_ADMIN'
+);
+
+CREATE TYPE ranking_strategy_enum AS ENUM (
+    'SCORE_WEIGHTED', 'PRICE_FIRST', 'REPUTATION_FIRST'
+);
+
+CREATE TABLE users (
+    user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    bio TEXT,
+    profile_picture_url VARCHAR(500),
+    reputation_score NUMERIC(4,2) NOT NULL DEFAULT 0.00,
+    total_completed_tasks INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_username ON users(username);
