@@ -41,7 +41,7 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         (data['refreshToken'] ?? data['refresh_token'] ?? '').toString();
 
     final meResponse = await Dio().get<Map<String, dynamic>>(
-      'http://202.46.28.170/api/v1/users/me',
+      '$apiBaseUrl/users/me',
       options: Options(headers: {
         'Authorization': 'Bearer $accessToken',
         'Content-Type': 'application/json',
@@ -84,7 +84,7 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         (data['refreshToken'] ?? data['refresh_token'] ?? '').toString();
 
     final meResponse = await Dio().get<Map<String, dynamic>>(
-      'http://202.46.28.170/api/v1/users/me',
+      '$apiBaseUrl/users/me',
       options: Options(headers: {
         'Authorization': 'Bearer $accessToken',
         'Content-Type': 'application/json',

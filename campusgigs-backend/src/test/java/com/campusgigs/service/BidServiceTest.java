@@ -34,7 +34,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationContext;
 
 @ExtendWith(MockitoExtension.class)
 class BidServiceTest {
@@ -55,7 +54,7 @@ class BidServiceTest {
     private BidRankingStrategyFactory rankingStrategyFactory;
 
     @Mock
-    private ApplicationContext applicationContext;
+    private ContractEventPublisher eventPublisher;
 
     @Mock
     private BidRankingStrategy rankingStrategy;

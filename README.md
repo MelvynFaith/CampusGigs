@@ -2,6 +2,10 @@
 
 A campus freelance marketplace with escrow-protected contracts, weighted bid ranking, milestone-based delivery, and automated dispute resolution.
 
+## About this repository
+
+CampusGigs is a course project at UKWMS. The full commit history is on the campus Git server; this repository is a snapshot of it. Architecture and design by Efraim Melvyn Rafelino Lahai.
+
 ## Components
 
 | Path                  | Stack                              | Description                          |
@@ -38,9 +42,28 @@ flutter run --dart-define=BASE_URL=<api-base-url>
 flutter test
 ```
 
+## Running the tests
+
+### Backend
+
+```bash
+cd campusgigs-backend
+mvn test    # requires Docker (Testcontainers starts PostgreSQL)
+```
+
+### Mobile
+
+```bash
+cd campusgigs-mobile
+flutter analyze
+flutter test
+```
+
+`BASE_URL` must be passed with `--dart-define=BASE_URL=<api-base-url>` for a real-device build. The built-in default only works from the Android emulator.
+
 ## Architecture
 
-- **Backend** — strict three-layer flow (Controller → Service → Repository). Every response uses a uniform `ApiResponse<T>` envelope. Wallet mutations are centralized behind a single transactional escrow facade. State changes fan out through an event/observer chain. Schema is managed exclusively by Flyway migrations.
+- **Backend** — strict three-layer flow (Controller → Service → Repository). Every response uses a uniform `ApiResponse<T>` envelope. Escrow fund movements (lock, release, refund) run through a single transactional escrow facade; wallet top-ups go through WalletService. State changes fan out through an event/observer chain. Schema is managed exclusively by Flyway migrations.
 - **Mobile** — feature-first Clean Architecture with a one-way dependency flow (`presentation → application → domain ← data`). Errors are modeled as values (`Either<Failure, T>`), one BLoC per feature, dependency injection via GetIt.
 
 ## Configuration

@@ -328,14 +328,12 @@ abstract class ControllerIntegrationTest {
         UUID contractId = createContract(clientToken, freelancerToken).path("id")
                 .traverse(objectMapper).readValueAs(UUID.class);
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/contracts/{contractId}/deliver", contractId)
-                .header("Authorization", bearer(freelancerToken))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                          "deliveryNotes": "Completed"
-                        }
-                        """))
+                .multipart(
+                        org.springframework.http.HttpMethod.PUT,
+                        "/api/v1/contracts/{contractId}/deliver",
+                        contractId)
+                .param("notes", "Completed")
+                .header("Authorization", bearer(freelancerToken)))
                 .andExpect(status().isOk());
         return contractId;
     }
