@@ -1,3 +1,4 @@
+import 'package:campusgigs_mobile/core/widgets/money_text.dart';
 import 'package:campusgigs_mobile/features/bid/domain/entities/bid_entity.dart';
 import 'package:campusgigs_mobile/features/bid/presentation/widgets/bid_card_widget.dart';
 import 'package:flutter/material.dart';
@@ -35,13 +36,17 @@ void main() {
 
     expect(find.text('alex'), findsOneWidget);
     expect(find.text('4.7'), findsOneWidget);
-    expect(find.text(r'$120.00'), findsOneWidget);
-    expect(find.text('3 days'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('Score 0.82'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is MoneyText && w.amount == 120),
+      findsOneWidget,
+    );
+    expect(find.textContaining('3 days'), findsOneWidget);
+    expect(find.text('Match score'), findsOneWidget);
+    expect(find.text('Reputation'), findsOneWidget);
+    expect(find.text('82'), findsNWidgets(2));
     expect(find.textContaining('campus project'), findsOneWidget);
 
-    await tester.tap(find.text('Select'));
+    await tester.tap(find.text('Select this bid'));
     await tester.pump();
 
     expect(selected, isTrue);

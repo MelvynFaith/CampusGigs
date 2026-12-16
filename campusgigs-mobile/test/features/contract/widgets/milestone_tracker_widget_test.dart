@@ -1,3 +1,4 @@
+import 'package:campusgigs_mobile/core/widgets/milestone_step.dart';
 import 'package:campusgigs_mobile/features/contract/domain/entities/milestone_entity.dart';
 import 'package:campusgigs_mobile/features/contract/presentation/widgets/milestone_tracker_widget.dart';
 import 'package:flutter/material.dart';
@@ -42,20 +43,18 @@ void main() {
       ),
     );
 
-    final stepper = tester.widget<Stepper>(find.byType(Stepper));
+    final steps =
+        tester.widgetList<MilestoneStep>(find.byType(MilestoneStep)).toList();
 
-    expect(stepper.currentStep, 1);
-    expect(stepper.steps[0].state, StepState.complete);
-    expect(stepper.steps[0].isActive, isTrue);
-    expect(stepper.steps[1].state, StepState.indexed);
-    expect(stepper.steps[1].isActive, isTrue);
-    expect(stepper.steps[2].state, StepState.indexed);
-    expect(stepper.steps[2].isActive, isFalse);
-    expect(find.text('ACCEPTED'), findsOneWidget);
-    expect(find.text('DELIVERED'), findsOneWidget);
-    expect(find.text('PENDING'), findsOneWidget);
+    expect(steps, hasLength(3));
+    expect(steps[0].state, MilestoneStepState.done);
+    expect(steps[1].state, MilestoneStepState.active);
+    expect(steps[2].state, MilestoneStepState.pending);
+    expect(find.text('Released'), findsOneWidget);
+    expect(find.text('Awaiting your review'), findsOneWidget);
+    expect(find.text('Not started'), findsOneWidget);
 
-    await tester.tap(find.text('Accept milestone'));
+    await tester.tap(find.text('Accept & release'));
     await tester.pump();
 
     expect(accepted?.id, 'm2');

@@ -58,7 +58,13 @@ void main() {
 
     test('markDelivered_whenDioHasMappedFailure_thenReturnsFailure', () async {
       const failure = UnauthorizedFailure('Unauthorized');
-      when(() => remoteDataSource.markDelivered('contract-1')).thenThrow(
+      when(
+        () => remoteDataSource.markDelivered(
+          'contract-1',
+          notes: null,
+          files: const [],
+        ),
+      ).thenThrow(
         DioException(
           requestOptions: RequestOptions(path: '/contracts/1/deliver'),
           error: failure,

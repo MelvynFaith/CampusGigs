@@ -1,3 +1,4 @@
+import 'package:campusgigs_mobile/core/widgets/milestone_step.dart';
 import 'package:campusgigs_mobile/features/contract/domain/entities/milestone_entity.dart';
 import 'package:campusgigs_mobile/features/contract/presentation/widgets/milestone_tracker_widget.dart';
 import 'package:flutter/material.dart';
@@ -33,12 +34,12 @@ void main() {
       ),
     );
 
-    expect(find.byType(Stepper), findsOneWidget);
+    expect(find.byType(MilestoneStep), findsNWidgets(2));
     expect(find.text('Draft'), findsOneWidget);
     expect(find.text('Final'), findsOneWidget);
-    expect(find.text('70% of contract'), findsOneWidget);
+    expect(find.text('70%'), findsOneWidget);
 
-    await tester.tap(find.text('Accept milestone'));
+    await tester.tap(find.text('Accept & release'));
 
     expect(accepted?.id, 'm2');
   });
