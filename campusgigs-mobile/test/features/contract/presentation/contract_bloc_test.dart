@@ -53,8 +53,13 @@ void main() {
 
     test('markDelivered_whenFailure_thenEmitsFailure', () async {
       const failure = NetworkFailure('offline');
-      when(() => repository.markDelivered('contract-1'))
-          .thenAnswer((_) async => left(failure));
+      when(
+        () => repository.markDelivered(
+          'contract-1',
+          notes: null,
+          files: const [],
+        ),
+      ).thenAnswer((_) async => left(failure));
 
       final states = expectLater(
         bloc.stream,

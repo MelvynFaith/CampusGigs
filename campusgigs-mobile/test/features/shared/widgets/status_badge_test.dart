@@ -25,23 +25,32 @@ void main() {
       ),
     );
 
-    expect(_chipFor('OPEN').side?.color, AppColors.primary);
-    expect(_chipFor('IN_PROGRESS').side?.color, AppColors.warning);
-    expect(_chipFor('COMPLETED').side?.color, AppColors.secondary);
-    expect(_chipFor('DISPUTED').side?.color, AppColors.error);
-    expect(_chipFor('AUTO_DISPUTED').side?.color, AppColors.error);
-    expect(_chipFor('CANCELLED').side?.color, Colors.grey);
-    expect(_chipFor('PENDING_REVIEW').side?.color, AppColors.textSecondary);
+    expect(_dotColorFor('OPEN'), AppColors.stOpen);
+    expect(_dotColorFor('IN_PROGRESS'), AppColors.stProgress);
+    expect(_dotColorFor('COMPLETED'), AppColors.stDone);
+    expect(_dotColorFor('DISPUTED'), AppColors.stDispute);
+    expect(_dotColorFor('AUTO_DISPUTED'), AppColors.stDispute);
+    expect(_dotColorFor('CANCELLED'), AppColors.stCancel);
+    expect(_dotColorFor('PENDING_REVIEW'), AppColors.stReview);
   });
 }
 
-RawChip _chipFor(String label) {
-  return find
-      .ancestor(
-        of: find.text(label),
-        matching: find.byType(RawChip),
+/// The status colour is carried by the pill's circular dot.
+Color? _dotColorFor(String status) {
+  final dot = find
+      .descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is StatusBadge && w.status == status,
+        ),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).shape == BoxShape.circle,
+        ),
       )
       .evaluate()
       .single
-      .widget as RawChip;
+      .widget as Container;
+  return (dot.decoration! as BoxDecoration).color;
 }
