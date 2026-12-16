@@ -1,6 +1,7 @@
 package com.campusgigs.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 
 class ContractControllerTest extends ControllerIntegrationTest {
@@ -43,14 +45,10 @@ class ContractControllerTest extends ControllerIntegrationTest {
         UUID contractId = createContract(clientToken, freelancerToken).path("id")
                 .traverse(objectMapper).readValueAs(UUID.class);
 
-        mockMvc.perform(put("/api/v1/contracts/{contractId}/deliver", contractId)
-                .header("Authorization", bearer(freelancerToken))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                          "deliveryNotes": "Ready for review"
-                        }
-                        """))
+        mockMvc.perform(multipart(
+                HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
+                .param("notes", "Ready for review")
+                .header("Authorization", bearer(freelancerToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING_REVIEW"));
     }
@@ -62,10 +60,9 @@ class ContractControllerTest extends ControllerIntegrationTest {
         UUID contractId = createContract(clientToken, freelancerToken).path("id")
                 .traverse(objectMapper).readValueAs(UUID.class);
 
-        mockMvc.perform(put("/api/v1/contracts/{contractId}/deliver", contractId)
-                .header("Authorization", bearer(clientToken))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
+        mockMvc.perform(multipart(
+                HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
+                .header("Authorization", bearer(clientToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
     }
@@ -140,10 +137,9 @@ class ContractControllerTest extends ControllerIntegrationTest {
                 .readValueAs(UUID.class);
         UUID milestoneId = contract.path("milestones").get(0).path("id")
                 .traverse(objectMapper).readValueAs(UUID.class);
-        mockMvc.perform(put("/api/v1/contracts/{contractId}/deliver", contractId)
-                .header("Authorization", bearer(freelancerToken))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
+        mockMvc.perform(multipart(
+                HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
+                .header("Authorization", bearer(freelancerToken)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(put(

@@ -17,11 +17,9 @@ import com.campusgigs.repository.UserRepository;
 import com.campusgigs.security.ResourceAccessPolicy;
 import com.campusgigs.service.ranking.BidRankingStrategy;
 import com.campusgigs.service.ranking.BidRankingStrategyFactory;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.context.ApplicationContext;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +32,7 @@ public class BidService {
     private final UserRepository userRepository;
     private final ResourceAccessPolicy authProxy;
     private final BidRankingStrategyFactory rankingStrategyFactory;
-    private final ApplicationContext applicationContext;
+    private final ContractEventPublisher eventPublisher;
 
     public BidService(
             BidRepository bidRepository,
@@ -42,13 +40,13 @@ public class BidService {
             UserRepository userRepository,
             ResourceAccessPolicy authProxy,
             BidRankingStrategyFactory rankingStrategyFactory,
-            ApplicationContext applicationContext) {
+            ContractEventPublisher eventPublisher) {
         this.bidRepository = bidRepository;
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.authProxy = authProxy;
         this.rankingStrategyFactory = rankingStrategyFactory;
-        this.applicationContext = applicationContext;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -79,7 +77,7 @@ public class BidService {
 
         Bid savedBid = bidRepository.save(bid);
         bidRepository.saveAll(existingBids);
-        publishBidSubmitted(savedBid);
+        eventPublisher.publishBidSubmitted(savedBid);
         return BidResponse.from(savedBid);
     }
 
@@ -197,20 +195,5 @@ public class BidService {
     private User currentUser() {
         return userRepository.findById(authProxy.currentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-    }
-
-    private void publishBidSubmitted(Bid bid) {
-        if (!applicationContext.containsBean("contractEventPublisher")) {
-            return;
-        }
-        try {
-            Object publisher = applicationContext.getBean("contractEventPublisher");
-            Method method = publisher.getClass().getMethod("publishBidSubmitted", Bid.class);
-            method.invoke(publisher, bid);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(
-                    "Unable to publish bid submitted event",
-                    exception);
-        }
     }
 }

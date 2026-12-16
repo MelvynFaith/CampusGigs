@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../constants/api_constants.dart';
 import 'auth_interceptor.dart';
@@ -25,12 +26,15 @@ final class DioClient {
   DioClient._(this.dio) {
     dio.interceptors
       ..add(AuthInterceptor())
-      ..add(ErrorInterceptor())
-      ..add(LogInterceptor(
-        requestBody: true,
+      ..add(ErrorInterceptor());
+    if (kDebugMode) {
+      dio.interceptors.add(LogInterceptor(
+        requestHeader: false,
+        requestBody: false,
         responseBody: true,
-        logPrint: (log) => print(log.toString()),
+        logPrint: (log) => debugPrint(log.toString()),
       ));
+    }
   }
 
   DioClient.testing(this.dio);

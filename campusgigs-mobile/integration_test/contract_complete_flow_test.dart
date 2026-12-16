@@ -113,7 +113,7 @@ final class _ContractState {
 final class _LiveApi {
   static const _baseUrl = String.fromEnvironment(
     'BASE_URL',
-    defaultValue: 'http://202.46.28.170',
+    defaultValue: 'http://10.0.2.2:8080',
   );
 
   final Dio _dio = Dio(

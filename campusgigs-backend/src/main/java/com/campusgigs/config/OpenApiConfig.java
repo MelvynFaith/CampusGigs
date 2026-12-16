@@ -19,7 +19,6 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("CampusGigs API")
                         .version("1.0.0"))
-                .addServersItem(new Server().url("http://202.46.28.170"))
                 .addServersItem(new Server().url("http://localhost:8080"))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
                 .schemaRequirement(BEARER_AUTH, new SecurityScheme()
