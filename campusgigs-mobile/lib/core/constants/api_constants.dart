@@ -1,6 +1,6 @@
 const String baseUrl = String.fromEnvironment(
   'BASE_URL',
-  defaultValue: 'http://202.46.28.170',
+  defaultValue: 'http://10.0.2.2:8080',
 );
 
 const String apiVersion = '/api/v1';

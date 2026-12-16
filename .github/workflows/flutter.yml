@@ -7,8 +7,12 @@ on:
     branches: [main, master]
 
 jobs:
-  test-and-build:
+  analyze-and-test:
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: campusgigs-mobile
 
     steps:
       - uses: actions/checkout@v4
@@ -18,17 +22,18 @@ jobs:
           flutter-version: "3.35.1"
           channel: "stable"
 
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('campusgigs-mobile/pubspec.lock') }}
+          restore-keys: ${{ runner.os }}-pub-
+
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze
+        run: flutter analyze
+
       - name: Run tests
         run: flutter test
-
-      - name: Build APK
-        run: flutter build apk --dart-define=BASE_URL=http://202.46.28.170 --target-platform android-arm64
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: campusgigs-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk

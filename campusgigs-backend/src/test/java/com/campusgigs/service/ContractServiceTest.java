@@ -20,6 +20,7 @@ import com.campusgigs.dto.response.ContractResponse;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.repository.BidRepository;
+import com.campusgigs.repository.ContractDeliveryAttachmentRepository;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
@@ -62,6 +63,9 @@ class ContractServiceTest {
 
     @Mock
     private ContractEventPublisher eventPublisher;
+
+    @Mock
+    private ContractDeliveryAttachmentRepository deliveryAttachmentRepository;
 
     @InjectMocks
     private ContractService contractService;
