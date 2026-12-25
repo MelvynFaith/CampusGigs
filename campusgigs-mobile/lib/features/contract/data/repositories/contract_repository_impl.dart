@@ -24,10 +24,20 @@ final class ContractRepositoryImpl implements ContractRepository {
       await localDataSource.cacheContract(remote);
       return right(remote);
     } on DioException catch (error) {
-      final cached = await localDataSource.getContract(contractId);
-      if (cached != null) {
-        return right(cached);
-      }
+      final failure = _failureFrom(error);
+      // Only when offline. "Not found" or "no access" must not show old data.
+      final cached = failure is NetworkFailure
+          ? await localDataSource.getContract(contractId)
+          : null;
+      return cached != null ? right(cached) : left(failure);
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<ContractEntity>>> getMyContracts() async {
+    try {
+      return right(await remoteDataSource.getMyContracts());
+    } on DioException catch (error) {
       return left(_failureFrom(error));
     }
   }

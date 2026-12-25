@@ -7,6 +7,7 @@ import '../models/contract_model.dart';
 
 abstract interface class ContractRemoteDataSource {
   Future<ContractModel> getContract(String contractId);
+  Future<List<ContractModel>> getMyContracts();
   Future<ContractModel> markDelivered(
     String contractId, {
     String? notes,
@@ -84,6 +85,17 @@ final class ContractRemoteDataSourceImpl implements ContractRemoteDataSource {
       '${ApiConstants.contracts}/$contractId/milestones/$milestoneId/accept',
     );
     return ContractModel.fromJson(_payload(response.data));
+  }
+
+  @override
+  Future<List<ContractModel>> getMyContracts() async {
+    final response = await dioClient.get<Map<String, dynamic>>(
+      '${ApiConstants.me}/contracts',
+    );
+    return (response.data!['data'] as List)
+        .cast<Map<String, dynamic>>()
+        .map(ContractModel.fromJson)
+        .toList(growable: false);
   }
 
   Map<String, dynamic> _payload(Map<String, dynamic>? body) {

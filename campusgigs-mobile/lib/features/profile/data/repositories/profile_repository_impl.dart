@@ -22,6 +22,10 @@ final class ProfileRepositoryImpl implements ProfileRepository {
       final walletFuture = remoteDataSource.getMyWallet();
       final tasksFuture = remoteDataSource.getMyTasks();
       final contractsFuture = remoteDataSource.getMyContracts();
+      // Reports the first error and keeps the others from going unhandled.
+      await Future.wait<Object>(
+        [profileFuture, walletFuture, tasksFuture, contractsFuture],
+      );
 
       return right(
         DashboardEntity(
@@ -48,6 +52,18 @@ final class ProfileRepositoryImpl implements ProfileRepository {
       return left(_failureFrom(error));
     } on Object catch (error) {
       return left(ServerFailure(error.toString(), 'PROFILE_LOAD_FAILED'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateProfile(
+    UpdateProfileParams params,
+  ) async {
+    try {
+      await remoteDataSource.updateProfile(params);
+      return right(unit);
+    } on DioException catch (error) {
+      return left(_failureFrom(error));
     }
   }
 

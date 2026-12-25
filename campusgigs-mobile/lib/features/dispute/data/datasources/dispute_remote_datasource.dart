@@ -7,6 +7,7 @@ import '../models/dispute_model.dart';
 
 abstract interface class DisputeRemoteDataSource {
   Future<DisputeModel> getDispute(String disputeId);
+  Future<List<DisputeModel>> getDisputesForContract(String contractId);
   Future<DisputeModel> raiseDispute(RaiseDisputeParams params);
   Future<DisputeModel> submitEvidence(SubmitEvidenceParams params);
   Future<DisputeModel> withdrawDispute(String disputeId);
@@ -93,6 +94,18 @@ final class DisputeRemoteDataSourceImpl implements DisputeRemoteDataSource {
       '${ApiConstants.disputes}/$disputeId/$action',
     );
     return DisputeModel.fromJson(_payload(response.data));
+  }
+
+  @override
+  Future<List<DisputeModel>> getDisputesForContract(String contractId) async {
+    final response = await dioClient.get<Map<String, dynamic>>(
+      ApiConstants.disputes,
+      queryParameters: {'contractId': contractId},
+    );
+    return (response.data!['data'] as List)
+        .cast<Map<String, dynamic>>()
+        .map(DisputeModel.fromJson)
+        .toList(growable: false);
   }
 
   Map<String, dynamic> _payload(Map<String, dynamic>? body) {

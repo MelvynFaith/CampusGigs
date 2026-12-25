@@ -23,6 +23,7 @@ abstract interface class ProfileRemoteDataSource {
     String? description,
   );
   Future<WalletModel> withdrawWallet(TopUpWalletParams params);
+  Future<void> updateProfile(UpdateProfileParams params);
 }
 
 final class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
@@ -52,30 +53,22 @@ final class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   @override
   Future<List<TaskModel>> getMyTasks() async {
-    try {
-      final response = await dioClient.get<Map<String, dynamic>>(
-        '$apiVersion/users/me/tasks',
-      );
-      return _listPayload(response.data)
-          .map(TaskModel.fromJson)
-          .toList(growable: false);
-    } catch (_) {
-      return const [];
-    }
+    final response = await dioClient.get<Map<String, dynamic>>(
+      '$apiVersion/users/me/tasks',
+    );
+    return _listPayload(response.data)
+        .map(TaskModel.fromJson)
+        .toList(growable: false);
   }
 
   @override
   Future<List<ContractModel>> getMyContracts() async {
-    try {
-      final response = await dioClient.get<Map<String, dynamic>>(
-        '$apiVersion/users/me/contracts',
-      );
-      return _listPayload(response.data)
-          .map(ContractModel.fromJson)
-          .toList(growable: false);
-    } catch (_) {
-      return const [];
-    }
+    final response = await dioClient.get<Map<String, dynamic>>(
+      '$apiVersion/users/me/contracts',
+    );
+    return _listPayload(response.data)
+        .map(ContractModel.fromJson)
+        .toList(growable: false);
   }
 
   @override
@@ -135,6 +128,11 @@ final class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       category: (data['category'] ?? category).toString(),
       description: data['description']?.toString(),
     );
+  }
+
+  @override
+  Future<void> updateProfile(UpdateProfileParams params) async {
+    await dioClient.put<void>(ApiConstants.me, data: params.toJson());
   }
 
   Map<String, dynamic> _mapPayload(Map<String, dynamic>? body) {

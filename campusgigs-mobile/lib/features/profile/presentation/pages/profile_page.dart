@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -10,20 +9,18 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../contract/domain/entities/contract_entity.dart';
+import '../../../contract/domain/repositories/contract_repository.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../domain/entities/profile_entity.dart';
+import '../../domain/entities/report_entity.dart';
 import '../../domain/entities/review_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../bloc/profile_bloc.dart';
 import '../bloc/profile_event.dart';
 import '../bloc/profile_state.dart';
 import '../widgets/user_avatar_widget.dart';
-import '../../../../core/constants/api_constants.dart';
-import '../../../../core/network/dio_client.dart';
-import '../../../contract/data/models/contract_model.dart';
-import '../../../contract/domain/entities/contract_entity.dart';
-import '../../domain/entities/report_entity.dart';
 
 final class ProfilePage extends StatelessWidget {
   final String userId;
@@ -499,31 +496,21 @@ final class _ReviewSubmissionCardState extends State<_ReviewSubmissionCard> {
   }
 
   Future<void> _loadContracts() async {
-    try {
-      final dio = GetIt.I<DioClient>();
-      final response = await dio.get<Map<String, dynamic>>(
-        '$apiVersion/users/me/contracts',
-      );
-      final data = response.data?['data'];
-      if (data is List) {
-        final all = data
-            .whereType<Map<String, dynamic>>()
-            .map(ContractModel.fromJson)
-            .where((c) =>
-                c.clientId == widget.profile.id ||
-                c.freelancerId == widget.profile.id)
-            .toList();
-        if (mounted)
-          setState(() {
-            _contracts = all;
-            _loadingContracts = false;
-          });
-      } else {
-        if (mounted) setState(() => _loadingContracts = false);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingContracts = false);
+    final result = await GetIt.I<ContractRepository>().getMyContracts();
+    if (!mounted) {
+      return;
     }
+    setState(() {
+      _contracts = result.fold(
+        (_) => const [],
+        (contracts) => contracts
+            .where((contract) =>
+                contract.clientId == widget.profile.id ||
+                contract.freelancerId == widget.profile.id)
+            .toList(growable: false),
+      );
+      _loadingContracts = false;
+    });
   }
 
   @override
@@ -845,52 +832,35 @@ final class _EditProfileDialogState extends State<_EditProfileDialog> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
     setState(() => _isSaving = true);
-    GetIt.I<DioClient>().put<Map<String, dynamic>>(
-      ApiConstants.me,
-      data: {
-        'username': _usernameController.text.trim(),
-        'fullName': _fullNameController.text.trim(),
-        'bio': _bioController.text.trim(),
-        'skillTags': _selectedSkillTags.toList(growable: false),
+    final result = await GetIt.I<ProfileRepository>().updateProfile(
+      UpdateProfileParams(
+        username: _usernameController.text.trim(),
+        fullName: _fullNameController.text.trim(),
+        bio: _bioController.text.trim(),
+        skillTags: _selectedSkillTags.toList(growable: false),
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isSaving = false);
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failure.message)),
+      ),
+      (_) {
+        context
+            .read<ProfileBloc>()
+            .add(ProfileLoadRequested(widget.profile.id));
+        Navigator.of(context).pop();
       },
-    ).then<void>((_) {
-      if (!mounted) {
-        return;
-      }
-      context.read<ProfileBloc>().add(ProfileLoadRequested(widget.profile.id));
-      Navigator.of(context).pop();
-    }).onError<Object>((error, stackTrace) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFrom(error))),
-      );
-    }).whenComplete(() {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
-    });
-  }
-
-  String _messageFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped.message;
-      }
-      return error.message ?? 'Unable to update profile';
-    }
-    if (error is Failure) {
-      return error.message;
-    }
-    return 'Unable to update profile';
+    );
   }
 }
 

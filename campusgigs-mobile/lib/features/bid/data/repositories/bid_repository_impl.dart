@@ -20,6 +20,18 @@ final class BidRepositoryImpl implements BidRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, BidEntity>> updateBid(
+    String bidId,
+    SubmitBidParams params,
+  ) async {
+    try {
+      return right(await remoteDataSource.updateBid(bidId, params));
+    } on DioException catch (error) {
+      return left(_failureFrom(error));
+    }
+  }
+
   Failure _failureFrom(DioException error) {
     final mapped = error.error;
     if (mapped is Failure) {
