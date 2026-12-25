@@ -8,21 +8,22 @@ import com.campusgigs.domain.enums.RankingStrategy;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.MilestoneRequest;
 import com.campusgigs.dto.request.TaskRequest;
+import com.campusgigs.dto.response.BidResponse;
+import com.campusgigs.dto.response.ContractResponse;
 import com.campusgigs.dto.response.TaskResponse;
 import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidRequestException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
+import com.campusgigs.repository.BidRepository;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
 import com.campusgigs.security.ResourceAccessPolicy;
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,22 +37,25 @@ public class TaskService {
     private final UserRepository userRepository;
     private final ContractRepository contractRepository;
     private final ResourceAccessPolicy authProxy;
-    private final com.campusgigs.repository.BidRepository bidRepository;
-    private final ApplicationContext applicationContext;
+    private final BidRepository bidRepository;
+    private final BidService bidService;
+    private final ContractService contractService;
 
     public TaskService(
             TaskRepository taskRepository,
             UserRepository userRepository,
             ContractRepository contractRepository,
             ResourceAccessPolicy authProxy,
-            com.campusgigs.repository.BidRepository bidRepository,
-            ApplicationContext applicationContext) {
+            BidRepository bidRepository,
+            BidService bidService,
+            ContractService contractService) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.contractRepository = contractRepository;
         this.authProxy = authProxy;
         this.bidRepository = bidRepository;
-        this.applicationContext = applicationContext;
+        this.bidService = bidService;
+        this.contractService = contractService;
     }
 
     @Transactional
@@ -106,21 +110,17 @@ public class TaskService {
             RankingStrategy rankingStrategy) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
-        List<?> bids = invokeFutureBidService(taskId, rankingStrategy);
+        List<BidResponse> bids = bidService.getBidsForTask(taskId, rankingStrategy);
         return new TaskDetailResponse(TaskResponse.from(task, bidRepository.countByTaskId(taskId)), bids);
     }
 
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_CLIENT')")
-    public Object selectBid(UUID taskId, UUID bidId) {
+    public ContractResponse selectBid(UUID taskId, UUID bidId) {
         Task task = findClientOwnedOpenTask(taskId);
-        invokeFutureService("bidService", "acceptBid", bidId);
-        invokeFutureService("bidService", "voidAllBidsExcept", taskId, bidId);
-        Object contract = invokeFutureService(
-                "contractService",
-                "createFromBid",
-                taskId,
-                bidId);
+        bidService.acceptBid(bidId);
+        bidService.voidAllBidsExcept(taskId, bidId);
+        ContractResponse contract = contractService.createFromBid(taskId, bidId);
         task.transitionTo(TaskStatus.IN_PROGRESS);
         taskRepository.save(task);
         return contract;
@@ -135,7 +135,7 @@ public class TaskService {
                     "Cannot cancel task after contract creation");
         }
         task.transitionTo(TaskStatus.CANCELLED);
-        invokeFutureService("bidService", "voidAllBidsForTask", taskId);
+        bidService.voidAllBidsForTask(taskId);
         return TaskResponse.from(
                 taskRepository.save(task),
                 bidRepository.countByTaskId(taskId));
@@ -200,46 +200,6 @@ public class TaskService {
         return strategy == null ? RankingStrategy.SCORE_WEIGHTED : strategy;
     }
 
-    private List<?> invokeFutureBidService(
-            UUID taskId,
-            RankingStrategy rankingStrategy) {
-        Object result = invokeFutureService(
-                "bidService",
-                "getBidsForTask",
-                taskId,
-                rankingStrategy);
-        return result instanceof List<?> list ? list : List.of();
-    }
-
-    private Object invokeFutureService(
-            String beanName,
-            String methodName,
-            Object... args) {
-        if (!applicationContext.containsBean(beanName)) {
-            return List.of();
-        }
-        try {
-            Object bean = applicationContext.getBean(beanName);
-            Method method = findMethod(bean.getClass(), methodName, args.length);
-            return method.invoke(bean, args);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(
-                    "Unable to call " + beanName + "." + methodName,
-                    exception);
-        }
-    }
-
-    private Method findMethod(Class<?> type, String methodName, int argCount)
-            throws NoSuchMethodException {
-        for (Method method : type.getMethods()) {
-            if (method.getName().equals(methodName)
-                    && method.getParameterCount() == argCount) {
-                return method;
-            }
-        }
-        throw new NoSuchMethodException(methodName);
-    }
-
-    public record TaskDetailResponse(TaskResponse task, List<?> bids) {
+    public record TaskDetailResponse(TaskResponse task, List<BidResponse> bids) {
     }
 }
