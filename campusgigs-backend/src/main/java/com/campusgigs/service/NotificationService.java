@@ -162,6 +162,21 @@ public class NotificationService {
     }
 
     @Transactional
+    public void notifyMilestoneDelivered(Contract contract, Milestone milestone) {
+        Task task = contract.getTask();
+        create(
+                contract.getClient().getId(),
+                NotificationType.CONTRACT_STATUS_CHANGED,
+                "Milestone ready for review",
+                "\"" + milestone.getTitle() + "\" was delivered on \""
+                        + task.getTitle() + "\". Review and approve it.",
+                "CONTRACT",
+                contract.getId(),
+                task.getId(),
+                null);
+    }
+
+    @Transactional
     public void notifyMilestoneAccepted(Contract contract, Milestone milestone) {
         Task task = contract.getTask();
         create(
