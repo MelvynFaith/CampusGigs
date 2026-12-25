@@ -127,7 +127,7 @@ class ContractServiceTest {
     @Test
     void markDelivered_whenInProgress_thenMovesToPendingReview() {
         Contract contract = contract(TaskStatus.IN_PROGRESS, false);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         ContractResponse response = contractService.markDelivered(
                 contract.getId(), "done", List.of());
@@ -139,7 +139,7 @@ class ContractServiceTest {
     @Test
     void markDelivered_whenNotInProgress_thenThrowsException() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, false);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         assertThatThrownBy(() -> contractService.markDelivered(contract.getId(), "done", List.of()));
     }
@@ -147,7 +147,7 @@ class ContractServiceTest {
     @Test
     void acceptDelivery_whenPendingReviewNonMilestone_thenCompletesContract() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, false);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         ContractResponse response = contractService.acceptDelivery(contract.getId());
 
@@ -158,7 +158,7 @@ class ContractServiceTest {
     @Test
     void acceptDelivery_whenNotPendingReview_thenThrowsException() {
         Contract contract = contract(TaskStatus.IN_PROGRESS, false);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         assertThatThrownBy(() -> contractService.acceptDelivery(contract.getId()))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -168,7 +168,7 @@ class ContractServiceTest {
     void requestRevision_whenRevisionsRemain_thenMovesBackToInProgress() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, false);
         contract.setRemainingRevisions(1);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         ContractResponse response = contractService.requestRevision(
                 contract.getId(), new RevisionRequest("Please adjust"));
@@ -181,7 +181,7 @@ class ContractServiceTest {
     void requestRevision_whenRevisionLimitReached_thenDisputesContract() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, false);
         contract.setRemainingRevisions(0);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         ContractResponse response = contractService.requestRevision(
                 contract.getId(), new RevisionRequest("Please adjust"));
@@ -194,7 +194,7 @@ class ContractServiceTest {
     void acceptMilestone_whenDeliveredAndLastMilestone_thenCompletesContract() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, true);
         Milestone milestone = milestone(contract, MilestoneStatus.DELIVERED);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         when(milestoneRepository.findById(milestone.getId())).thenReturn(Optional.of(milestone));
         when(milestoneRepository.allMilestonesAccepted(contract.getId())).thenReturn(true);
         when(milestoneRepository.findByContractIdOrderByOrderIndexAsc(contract.getId())).thenReturn(List.of(milestone));
@@ -209,7 +209,7 @@ class ContractServiceTest {
     void acceptMilestone_whenMilestoneNotDelivered_thenThrowsException() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, true);
         Milestone milestone = milestone(contract, MilestoneStatus.PENDING);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         when(milestoneRepository.findById(milestone.getId())).thenReturn(Optional.of(milestone));
 
         assertThatThrownBy(() -> contractService.acceptMilestone(contract.getId(), milestone.getId()))

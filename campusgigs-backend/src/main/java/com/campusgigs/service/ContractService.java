@@ -113,8 +113,8 @@ public class ContractService {
             UUID contractId,
             String notes,
             List<MultipartFile> files) {
+        Contract contract = lockContract(contractId);
         authProxy.requireContractFreelancer(contractId);
-        Contract contract = findContract(contractId);
         requireStatus(contract, TaskStatus.IN_PROGRESS);
 
         List<MultipartFile> proofFiles = AttachmentSupport.nonEmpty(files);
@@ -147,8 +147,8 @@ public class ContractService {
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_CLIENT')")
     public ContractResponse acceptDelivery(UUID contractId) {
+        Contract contract = lockContract(contractId);
         authProxy.requireContractClient(contractId);
-        Contract contract = findContract(contractId);
         if (contract.isMilestoneBased()) {
             Milestone milestone = currentDeliveredMilestone(contract);
             return acceptMilestone(contractId, milestone.getId());
@@ -166,8 +166,8 @@ public class ContractService {
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_CLIENT')")
     public ContractResponse requestRevision(UUID contractId, RevisionRequest request) {
+        Contract contract = lockContract(contractId);
         authProxy.requireContractClient(contractId);
-        Contract contract = findContract(contractId);
         requireStatus(contract, TaskStatus.PENDING_REVIEW);
         if (contract.isMilestoneBased()) {
             assertMilestonesNotFrozen(contract);
@@ -195,8 +195,8 @@ public class ContractService {
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_CLIENT')")
     public ContractResponse acceptMilestone(UUID contractId, UUID milestoneId) {
+        Contract contract = lockContract(contractId);
         authProxy.requireContractClient(contractId);
-        Contract contract = findContract(contractId);
         assertMilestonesNotFrozen(contract);
         Milestone milestone = milestoneRepository.findById(milestoneId)
                 .orElseThrow(() -> new ResourceNotFoundException("Milestone not found"));
@@ -277,6 +277,11 @@ public class ContractService {
 
     private Contract findContract(UUID contractId) {
         return contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
+    }
+
+    private Contract lockContract(UUID contractId) {
+        return contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
     }
 

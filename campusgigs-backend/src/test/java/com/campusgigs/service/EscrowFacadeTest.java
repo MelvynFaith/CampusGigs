@@ -73,7 +73,7 @@ class EscrowFacadeTest {
         EscrowLock lock = lock(contract, "100.00", "0.00");
         Wallet clientWallet = wallet(contract.getClient(), "100.00", "100.00");
         Wallet freelancerWallet = wallet(contract.getFreelancer(), "10.00", "0.00");
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock));
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock));
         when(walletRepository.findByUserIdWithLock(contract.getClient().getId())).thenReturn(Optional.of(clientWallet));
         when(walletRepository.findByUserIdWithLock(contract.getFreelancer().getId())).thenReturn(Optional.of(freelancerWallet));
 
@@ -87,7 +87,7 @@ class EscrowFacadeTest {
     @Test
     void releaseAll_whenEscrowMissing_thenThrowsException() {
         Contract contract = contract(new BigDecimal("100.00"));
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.empty());
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> escrowFacade.releaseAll(contract))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -100,7 +100,7 @@ class EscrowFacadeTest {
         EscrowLock lock = lock(contract, "100.00", "0.00");
         Wallet clientWallet = wallet(contract.getClient(), "100.00", "100.00");
         Wallet freelancerWallet = wallet(contract.getFreelancer(), "0.00", "0.00");
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock));
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock));
         when(walletRepository.findByUserIdWithLock(contract.getClient().getId())).thenReturn(Optional.of(clientWallet));
         when(walletRepository.findByUserIdWithLock(contract.getFreelancer().getId())).thenReturn(Optional.of(freelancerWallet));
 
@@ -114,8 +114,8 @@ class EscrowFacadeTest {
     @Test
     void releaseToFreelancer_whenWalletMissing_thenThrowsException() {
         Contract contract = contract(new BigDecimal("100.00"));
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock(contract, "100.00", "0.00")));
-        when(walletRepository.findByUserIdWithLock(contract.getClient().getId())).thenReturn(Optional.empty());
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock(contract, "100.00", "0.00")));
+        when(walletRepository.findByUserIdWithLock(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> escrowFacade.releaseToFreelancer(contract, milestone(contract, 40)))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -126,7 +126,7 @@ class EscrowFacadeTest {
         Contract contract = contract(new BigDecimal("100.00"));
         EscrowLock lock = lock(contract, "100.00", "0.00");
         Wallet clientWallet = wallet(contract.getClient(), "100.00", "100.00");
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock));
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock));
         when(walletRepository.findByUserIdWithLock(contract.getClient().getId())).thenReturn(Optional.of(clientWallet));
 
         escrowFacade.refundToClient(contract);
@@ -138,7 +138,7 @@ class EscrowFacadeTest {
     @Test
     void refundToClient_whenEscrowMissing_thenThrowsException() {
         Contract contract = contract(new BigDecimal("100.00"));
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.empty());
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> escrowFacade.refundToClient(contract))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -150,7 +150,7 @@ class EscrowFacadeTest {
         EscrowLock lock = lock(contract, "100.00", "0.00");
         Wallet clientWallet = wallet(contract.getClient(), "100.00", "100.00");
         Wallet freelancerWallet = wallet(contract.getFreelancer(), "0.00", "0.00");
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock));
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock));
         when(walletRepository.findByUserIdWithLock(contract.getClient().getId())).thenReturn(Optional.of(clientWallet));
         when(walletRepository.findByUserIdWithLock(contract.getFreelancer().getId())).thenReturn(Optional.of(freelancerWallet));
 
@@ -164,7 +164,7 @@ class EscrowFacadeTest {
     @Test
     void partialSettle_whenAmountExceedsRemaining_thenThrowsException() {
         Contract contract = contract(new BigDecimal("100.00"));
-        when(escrowLockRepository.findByContractId(contract.getId())).thenReturn(Optional.of(lock(contract, "100.00", "0.00")));
+        when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock(contract, "100.00", "0.00")));
 
         assertThatThrownBy(() -> escrowFacade.partialSettle(contract, new BigDecimal("150.00")))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -153,7 +153,7 @@ public class AdminService {
 
     @Transactional
     public AdminContractResponse manualRefund(UUID contractId) {
-        Contract contract = contractRepository.findById(contractId)
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
         escrowFacade.refundToClient(contract);
         if (contract.getStatus() != TaskStatus.REFUNDED) {

@@ -76,7 +76,7 @@ class DisputeServiceTest {
         Contract contract = contract(TaskStatus.PENDING_REVIEW);
         UUID userId = contract.getClient().getId();
         when(authProxy.currentUserId()).thenReturn(userId);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         when(disputeRepository.existsActiveDisputeByContractId(contract.getId())).thenReturn(false);
         when(disputeRepository.save(any(Dispute.class))).thenAnswer(invocation -> savedDispute(invocation.getArgument(0)));
         emptyResponseLookups();
@@ -91,7 +91,7 @@ class DisputeServiceTest {
     @Test
     void raiseDispute_whenAlreadyActiveDispute_throwsException() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         when(disputeRepository.existsActiveDisputeByContractId(contract.getId())).thenReturn(true);
 
         assertThatThrownBy(() -> disputeService.raiseDispute(contract.getId(), contract.getClient().getId(), "Late"))
@@ -101,7 +101,7 @@ class DisputeServiceTest {
     @Test
     void raiseDispute_whenContractNotPendingReview_throwsException() {
         Contract contract = contract(TaskStatus.IN_PROGRESS);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         assertThatThrownBy(() -> disputeService.raiseDispute(contract.getId(), contract.getClient().getId(), "Late"))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -161,7 +161,7 @@ class DisputeServiceTest {
     void assignAdmin_whenRaised_thenMovesToUnderReview() {
         Dispute dispute = dispute(DisputeStatus.RAISED);
         UUID adminId = UUID.randomUUID();
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
         when(authProxy.currentUserId()).thenReturn(adminId);
         when(disputeRepository.save(dispute)).thenReturn(dispute);
         emptyResponseLookups();
@@ -175,7 +175,7 @@ class DisputeServiceTest {
     @Test
     void assignAdmin_whenNotRaised_thenThrowsException() {
         Dispute dispute = dispute(DisputeStatus.UNDER_REVIEW);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
 
         assertThatThrownBy(() -> disputeService.assignAdmin(dispute.getId()))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -184,7 +184,7 @@ class DisputeServiceTest {
     @Test
     void openEvidenceWindow_whenUnderReview_thenSetsDeadlineAndStatus() {
         Dispute dispute = dispute(DisputeStatus.UNDER_REVIEW);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
         when(disputeRepository.save(dispute)).thenReturn(dispute);
         emptyResponseLookups();
 
@@ -197,7 +197,7 @@ class DisputeServiceTest {
     @Test
     void openEvidenceWindow_whenWrongStatus_thenThrowsException() {
         Dispute dispute = dispute(DisputeStatus.RAISED);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
 
         assertThatThrownBy(() -> disputeService.openEvidenceWindow(dispute.getId()))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -206,7 +206,7 @@ class DisputeServiceTest {
     @Test
     void beginDeliberation_whenEvidenceCollection_thenMovesToDeliberating() {
         Dispute dispute = dispute(DisputeStatus.EVIDENCE_COLLECTION);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
         when(disputeRepository.save(dispute)).thenReturn(dispute);
         emptyResponseLookups();
 
@@ -218,7 +218,7 @@ class DisputeServiceTest {
     @Test
     void beginDeliberation_whenWrongStatus_thenThrowsException() {
         Dispute dispute = dispute(DisputeStatus.UNDER_REVIEW);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
 
         assertThatThrownBy(() -> disputeService.beginDeliberation(dispute.getId()))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -229,8 +229,8 @@ class DisputeServiceTest {
         Contract contract = contract(TaskStatus.DISPUTED);
         Dispute dispute = dispute(DisputeStatus.DELIBERATING);
         dispute.setContractId(contract.getId());
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         when(disputeRepository.save(dispute)).thenReturn(dispute);
         emptyResponseLookups();
 
@@ -248,8 +248,8 @@ class DisputeServiceTest {
         Contract contract = contract(TaskStatus.DISPUTED);
         Dispute dispute = dispute(DisputeStatus.DELIBERATING);
         dispute.setContractId(contract.getId());
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
         assertThatThrownBy(() -> disputeService.resolveDispute(
                 dispute.getId(), new DisputeResolutionRequest(DisputeStatus.RESOLVED_PARTIAL, null, "split")))
@@ -262,10 +262,10 @@ class DisputeServiceTest {
         Dispute dispute = dispute(DisputeStatus.RAISED);
         dispute.setContractId(contract.getId());
         dispute.setRaisedByUserId(contract.getClient().getId());
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
         when(authProxy.currentUserId()).thenReturn(contract.getClient().getId());
         when(disputeRepository.save(dispute)).thenReturn(dispute);
-        when(contractRepository.findById(contract.getId())).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
         emptyResponseLookups();
 
         DisputeResponse response = disputeService.withdrawDispute(dispute.getId());
@@ -278,7 +278,7 @@ class DisputeServiceTest {
     void withdrawDispute_whenAutoRaised_thenThrowsException() {
         Dispute dispute = dispute(DisputeStatus.RAISED);
         dispute.setRaisedByUserId(DisputeService.SYSTEM_ADMIN_UUID);
-        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+        when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
 
         assertThatThrownBy(() -> disputeService.withdrawDispute(dispute.getId()))
                 .isInstanceOf(UnauthorizedException.class);

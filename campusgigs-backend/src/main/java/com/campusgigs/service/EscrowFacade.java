@@ -13,6 +13,7 @@ import com.campusgigs.repository.WalletRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +24,7 @@ public class EscrowFacade {
     private final EscrowLockRepository escrowLockRepository;
     private final MilestoneRepository milestoneRepository;
 
-public EscrowFacade(
+    public EscrowFacade(
             WalletRepository walletRepository,
             EscrowLockRepository escrowLockRepository,
             MilestoneRepository milestoneRepository) {
@@ -62,6 +63,7 @@ public EscrowFacade(
             return;
         }
 
+        lockWalletsInOrder(contract);
         Wallet clientWallet = getWalletWithLock(contract.getClient().getId());
         Wallet freelancerWallet = getWalletWithLock(contract.getFreelancer().getId());
 
@@ -91,6 +93,7 @@ public EscrowFacade(
             return;
         }
 
+        lockWalletsInOrder(contract);
         Wallet clientWallet = getWalletWithLock(contract.getClient().getId());
         Wallet freelancerWallet = getWalletWithLock(contract.getFreelancer().getId());
 
@@ -140,6 +143,7 @@ public EscrowFacade(
                     "Freelancer settlement amount must be between zero and escrow remaining amount");
         }
 
+        lockWalletsInOrder(contract);
         Wallet clientWallet = getWalletWithLock(contract.getClient().getId());
         Wallet freelancerWallet = getWalletWithLock(contract.getFreelancer().getId());
 
@@ -169,6 +173,14 @@ public EscrowFacade(
         freelancerWallet.addBalance(amount);
     }
 
+    // Two contracts can pair the same users in opposite roles. A fixed lock order
+    // keeps their payouts from deadlocking.
+    private void lockWalletsInOrder(Contract contract) {
+        Stream.of(contract.getClient().getId(), contract.getFreelancer().getId())
+                .sorted()
+                .forEach(this::getWalletWithLock);
+    }
+
     private Wallet getWalletWithLock(UUID userId) {
         return walletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -176,7 +188,7 @@ public EscrowFacade(
     }
 
     private EscrowLock getEscrowLock(UUID contractId) {
-        return escrowLockRepository.findByContractId(contractId)
+        return escrowLockRepository.findByContractIdForUpdate(contractId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Escrow lock not found for contract: " + contractId));
     }
