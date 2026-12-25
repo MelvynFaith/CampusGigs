@@ -1,5 +1,6 @@
 package com.campusgigs.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -73,6 +74,18 @@ class AuthControllerTest extends ControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.accessToken").isString());
+    }
+
+    @Test
+    void systemUser_afterMigrations_isLockedAndNotAdmin() {
+        UUID systemId = UUID.fromString("00000000-0000-0000-0000-000000000000");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT is_active FROM users WHERE user_id = ?", Boolean.class, systemId))
+                .isFalse();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_roles WHERE user_id = ?", Integer.class, systemId))
+                .isZero();
     }
 
     @Test
@@ -161,7 +174,7 @@ abstract class ControllerIntegrationTest {
     static final String OTHER_CLIENT_EMAIL = "client2@test.com";
     static final String FREELANCER_EMAIL = "freelancer1@test.com";
     static final String OTHER_FREELANCER_EMAIL = "freelancer2@test.com";
-    static final String ADMIN_EMAIL = "system@campusgigs.internal";
+    static final String ADMIN_EMAIL = "admin@test.com";
     static final UUID CLIENT_ID =
             UUID.fromString("00000000-0000-0000-0001-000000000001");
     static final UUID FREELANCER_ID =
@@ -197,14 +210,14 @@ abstract class ControllerIntegrationTest {
                         WHEN ? THEN 'test_client_2'
                         WHEN ? THEN 'test_freelancer_1'
                         WHEN ? THEN 'test_freelancer_2'
-                        WHEN ? THEN 'system'
+                        WHEN ? THEN 'test_admin'
                     END,
                     full_name = CASE email
                         WHEN ? THEN 'Test Client One'
                         WHEN ? THEN 'Test Client Two'
                         WHEN ? THEN 'Test Freelancer One'
                         WHEN ? THEN 'Test Freelancer Two'
-                        WHEN ? THEN 'System'
+                        WHEN ? THEN 'Test Admin'
                     END,
                     bio = NULL,
                     skill_tags = CAST(ARRAY[] AS TEXT[])
