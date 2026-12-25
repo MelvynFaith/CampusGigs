@@ -6,6 +6,7 @@ import '../../../../core/network/session_tokens.dart';
 import '../../../../core/router/app_router.dart' as app_router;
 import '../../application/usecases/get_saved_user_usecase.dart';
 import '../../application/usecases/login_usecase.dart';
+import '../../application/usecases/logout_usecase.dart';
 import '../../application/usecases/refresh_user_usecase.dart';
 import '../../application/usecases/register_usecase.dart';
 import '../../domain/entities/user_entity.dart';
@@ -18,6 +19,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
   final RegisterUseCase registerUseCase;
   final GetSavedUserUseCase getSavedUserUseCase;
   final RefreshUserUseCase refreshUserUseCase;
+  final LogoutUseCase logoutUseCase;
   final SessionTokens tokens;
   late final StreamSubscription<void> _expiredSubscription;
 
@@ -26,6 +28,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     required this.registerUseCase,
     required this.getSavedUserUseCase,
     required this.refreshUserUseCase,
+    required this.logoutUseCase,
     required this.tokens,
   }) : super(const AuthRestoring()) {
     on<AuthRestoreRequested>(_onRestoreRequested);
@@ -98,8 +101,8 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    await tokens.clear();
     emit(const AuthUnauthenticated());
+    await logoutUseCase();
   }
 
   @override

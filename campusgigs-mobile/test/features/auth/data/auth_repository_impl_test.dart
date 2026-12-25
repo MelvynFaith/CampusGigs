@@ -18,13 +18,18 @@ final class _MockAuthRemoteDataSource extends Mock
 void main() {
   group('AuthRepositoryImpl', () {
     late _MockAuthRemoteDataSource remoteDataSource;
+    late FakeSecureStorage storage;
+    late bool cachesCleared;
     late AuthLocalDataSource localDataSource;
     late AuthRepositoryImpl repository;
 
     setUp(() {
+      storage = FakeSecureStorage();
+      cachesCleared = false;
       remoteDataSource = _MockAuthRemoteDataSource();
       localDataSource = AuthLocalDataSourceImpl(
-        SessionTokens(storage: FakeSecureStorage()),
+        tokens: SessionTokens(storage: storage),
+        clearCaches: () async => cachesCleared = true,
       );
       repository = AuthRepositoryImpl(
         remoteDataSource: remoteDataSource,
@@ -82,6 +87,23 @@ void main() {
       );
 
       expect(result, left<Failure, AuthSession>(failure));
+    });
+
+    test('logout_whenServerUnreachable_stillClearsEverythingLocal', () async {
+      storage.values.addAll({
+        SessionTokens.accessTokenKey: 'access',
+        SessionTokens.refreshTokenKey: 'refresh',
+        AuthLocalDataSourceImpl.userKey: '{"id":"user-1"}',
+      });
+      when(() => remoteDataSource.logout('refresh')).thenThrow(
+        DioException(requestOptions: RequestOptions(path: '/logout')),
+      );
+
+      await repository.logout();
+
+      verify(() => remoteDataSource.logout('refresh')).called(1);
+      expect(storage.values, isEmpty);
+      expect(cachesCleared, isTrue);
     });
   });
 }

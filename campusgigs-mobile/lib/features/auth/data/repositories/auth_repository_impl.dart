@@ -70,6 +70,20 @@ final class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  @override
+  Future<void> logout() async {
+    final refreshToken = await localDataSource.getRefreshToken();
+    await localDataSource.clear();
+    if (refreshToken == null) {
+      return;
+    }
+    try {
+      await remoteDataSource.logout(refreshToken);
+    } on DioException {
+      // Best effort: the token expires on its own.
+    }
+  }
+
   Failure _failureFrom(DioException error) {
     final mapped = error.error;
     if (mapped is Failure) {

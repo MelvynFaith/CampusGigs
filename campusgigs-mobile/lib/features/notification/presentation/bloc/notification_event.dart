@@ -15,6 +15,11 @@ final class NotificationStarted extends NotificationEvent {
   const NotificationStarted();
 }
 
+/// The user signed out: closes the stream and forgets their notifications.
+final class NotificationStopped extends NotificationEvent {
+  const NotificationStopped();
+}
+
 final class NotificationRefreshRequested extends NotificationEvent {
   const NotificationRefreshRequested();
 }

@@ -18,6 +18,8 @@ abstract interface class AuthRemoteDataSource {
   });
 
   Future<UserModel> getCurrentUser();
+
+  Future<void> logout(String refreshToken);
 }
 
 final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -66,6 +68,14 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> getCurrentUser() => _getUser();
+
+  @override
+  Future<void> logout(String refreshToken) async {
+    await dioClient.post<void>(
+      ApiConstants.logout,
+      data: {'refreshToken': refreshToken},
+    );
+  }
 
   Future<UserModel> _getUser([Options? options]) async {
     final response = await dioClient.get<Map<String, dynamic>>(
