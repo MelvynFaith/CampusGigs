@@ -188,7 +188,10 @@ final class TaskBloc extends Bloc<TaskEvent, TaskState> {
 
     if (event.event.type == SseEventType.bidSubmitted) {
       final bid = _bidFromSse(event.event.payload);
-      final nextBids = [...currentState.task.bids, bid]
+      final nextBids = [
+        ...currentState.task.bids.where((known) => known.id != bid.id),
+        bid,
+      ]
         ..sort((a, b) => b.score.compareTo(a.score));
       emit(TaskDetailSuccess(currentState.task.copyWith(bids: nextBids)));
     }
@@ -203,7 +206,10 @@ final class TaskBloc extends Bloc<TaskEvent, TaskState> {
           (payload['freelancerUsername'] ?? payload['freelancerName'] ?? 'Freelancer')
               .toString(),
       freelancerImageUrl: payload['freelancerImageUrl']?.toString(),
-      freelancerReputation: _doubleFrom(payload['freelancerReputation'], 1),
+      freelancerReputation: _doubleFrom(
+          payload['freelancerReputationScore'] ??
+              payload['freelancerReputation'],
+          1),
       amount: _doubleFrom(payload['amount'], 0),
       estimatedDays: _intFrom(payload['estimatedDays'], 1),
       bidScore: _doubleFrom(payload['bidScore'] ?? payload['scorePreview'] ?? payload['score'], 0),

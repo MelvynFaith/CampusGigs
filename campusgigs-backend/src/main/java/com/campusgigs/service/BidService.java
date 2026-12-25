@@ -107,14 +107,20 @@ public class BidService {
         return BidResponse.from(bid);
     }
 
-    @Transactional
+    /**
+     * The task owner compares every bid. A freelancer sees only their own, so
+     * nobody can undercut a competitor. Read only: the ranking chosen by a viewer
+     * must not overwrite the stored scores.
+     */
+    @Transactional(readOnly = true)
     public List<BidResponse> getBidsForTask(UUID taskId, RankingStrategy rankingStrategy) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+        UUID viewerId = authProxy.currentUserId();
+        boolean seesAll = task.getClient().getId().equals(viewerId) || authProxy.isAdmin();
         List<Bid> bids = bidRepository.findByTaskId(taskId);
-        List<Bid> ranked = rank(bids, task, defaultStrategy(rankingStrategy, task));
-        bidRepository.saveAll(ranked);
-        return ranked.stream()
+        return rank(bids, task, defaultStrategy(rankingStrategy, task)).stream()
+                .filter(bid -> seesAll || bid.getFreelancer().getId().equals(viewerId))
                 .map(BidResponse::from)
                 .toList();
     }

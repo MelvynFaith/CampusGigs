@@ -3,6 +3,7 @@ package com.campusgigs.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -117,6 +118,7 @@ class BidServiceTest {
         Task task = task(client, TaskStatus.OPEN);
         Bid bid = bid(task, freelancer, BidStatus.SUBMITTED);
         when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
+        when(authProxy.currentUserId()).thenReturn(client.getId());
         when(bidRepository.findByTaskId(task.getId())).thenReturn(List.of(bid));
         when(rankingStrategyFactory.getStrategy(RankingStrategy.SCORE_WEIGHTED)).thenReturn(rankingStrategy);
         when(rankingStrategy.rank(List.of(bid), task)).thenReturn(List.of(bid));
@@ -124,7 +126,7 @@ class BidServiceTest {
         List<BidResponse> response = bidService.getBidsForTask(task.getId(), null);
 
         assertThat(response).hasSize(1);
-        verify(bidRepository).saveAll(List.of(bid));
+        verify(bidRepository, never()).saveAll(any());
     }
 
     @Test

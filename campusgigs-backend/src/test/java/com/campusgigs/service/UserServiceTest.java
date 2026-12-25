@@ -73,9 +73,12 @@ class UserServiceTest {
         User user = user(UUID.randomUUID(), "mel");
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
+        when(authProxy.currentUserId()).thenReturn(UUID.randomUUID());
+
         UserResponse response = userService.getUser(user.getId());
 
         assertThat(response.username()).isEqualTo("mel");
+        assertThat(response.email()).isNull();
     }
 
     @Test

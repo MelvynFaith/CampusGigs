@@ -256,6 +256,7 @@ final class _DetailContent extends StatelessWidget {
             task.status == TaskStatus.pendingReview ||
             task.status == TaskStatus.disputed ||
             task.status == TaskStatus.autoDisputed);
+    final isOwner = myId == task.clientId;
     final budgetValue = task.budget > 0 ? task.budget : task.budgetMax;
     final durationDays = task.deadline.difference(task.createdAt).inDays;
 
@@ -379,7 +380,7 @@ final class _DetailContent extends StatelessWidget {
             Text('Bids', style: AppTextStyles.h2),
             const SizedBox(width: 6),
             Text(
-              '· ${bids.length}',
+              '· ${isOwner ? bids.length : task.bidCount}',
               style: AppTextStyles.h2.copyWith(color: AppColors.text3),
             ),
             const Spacer(),
@@ -399,7 +400,7 @@ final class _DetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (bids.isEmpty)
-          const _EmptyBids()
+          _EmptyBids(isOwner: isOwner, bidCount: task.bidCount)
         else
           for (final bid in bids)
             Padding(
@@ -407,7 +408,7 @@ final class _DetailContent extends StatelessWidget {
               child: BidCardWidget(
                 bid: bid,
                 isShortlisted: bid.status == 'SHORTLISTED',
-                onSelect: isClient && isOpen
+                onSelect: isOwner && isOpen
                     ? () => context
                         .read<_BidSelectionCubit>()
                         .selectBid(taskId: task.id, bidId: bid.id)
@@ -428,7 +429,7 @@ final class _DetailContent extends StatelessWidget {
             onPressed: () =>
                 context.read<_TaskContractLookupCubit>().loadForTask(task.id),
           ),
-        if (isClient && isOpen && myId == task.clientId) ...[
+        if (isOwner && isOpen) ...[
           const SizedBox(height: 12),
           CgButton.ghost(
             label: 'Cancel task',
@@ -552,7 +553,10 @@ final class _MetaTile extends StatelessWidget {
 }
 
 final class _EmptyBids extends StatelessWidget {
-  const _EmptyBids();
+  final bool isOwner;
+  final int bidCount;
+
+  const _EmptyBids({required this.isOwner, required this.bidCount});
 
   @override
   Widget build(BuildContext context) {
@@ -570,10 +574,15 @@ final class _EmptyBids extends StatelessWidget {
                 const Icon(Icons.inbox_outlined, color: AppColors.ink, size: 42),
           ),
           const SizedBox(height: 12),
-          Text('No bids yet', style: AppTextStyles.cardTitle),
+          Text(
+            isOwner || bidCount == 0 ? 'No bids yet' : 'Bids are private',
+            style: AppTextStyles.cardTitle,
+          ),
           const SizedBox(height: 4),
           Text(
-            'Submitted bids will appear here ranked by score.',
+            isOwner
+                ? 'Submitted bids will appear here ranked by score.'
+                : 'Only the client sees every bid. Yours will appear here.',
             style: AppTextStyles.sub,
             textAlign: TextAlign.center,
           ),

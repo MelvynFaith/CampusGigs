@@ -40,8 +40,14 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isAdmin() {
+        return hasRole(currentUser(), RoleName.ROLE_ADMIN);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void requireAdmin() {
-        if (!hasRole(currentUser(), RoleName.ROLE_ADMIN)) {
+        if (!isAdmin()) {
             throw new ForbiddenException("Admin role required");
         }
     }
