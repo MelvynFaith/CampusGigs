@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.campusgigs.domain.Task;
@@ -12,6 +14,8 @@ import com.campusgigs.domain.User;
 import com.campusgigs.domain.enums.RankingStrategy;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.TaskRequest;
+import com.campusgigs.dto.response.BidResponse;
+import com.campusgigs.dto.response.ContractResponse;
 import com.campusgigs.dto.response.TaskResponse;
 import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
@@ -30,7 +34,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
@@ -53,7 +56,10 @@ class TaskServiceTest {
     private ResourceAccessPolicy authProxy;
 
     @Mock
-    private ApplicationContext applicationContext;
+    private BidService bidService;
+
+    @Mock
+    private ContractService contractService;
 
     @InjectMocks
     private TaskService taskService;
@@ -121,17 +127,16 @@ class TaskServiceTest {
     @Test
     void getTaskWithBids_whenTaskExists_thenReturnsTaskAndBids() {
         Task task = task(user("client"), TaskStatus.OPEN);
-        BidServiceStub bidService = new BidServiceStub();
+        BidResponse bid = mock(BidResponse.class);
         when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
-        when(applicationContext.containsBean("bidService")).thenReturn(true);
-        when(applicationContext.getBean("bidService")).thenReturn(bidService);
+        when(bidService.getBidsForTask(task.getId(), RankingStrategy.SCORE_WEIGHTED))
+                .thenReturn(List.of(bid));
 
         TaskService.TaskDetailResponse response =
                 taskService.getTaskWithBids(task.getId(), RankingStrategy.SCORE_WEIGHTED);
 
         assertThat(response.task().id()).isEqualTo(task.getId());
-        assertThat(response.bids()).hasSize(1);
-        assertThat(response.bids().getFirst()).isEqualTo("ranked");
+        assertThat(response.bids()).containsExactly(bid);
     }
 
     @Test
@@ -148,20 +153,18 @@ class TaskServiceTest {
         User client = user("client");
         Task task = task(client, TaskStatus.OPEN);
         UUID bidId = UUID.randomUUID();
-        WorkflowStub workflowStub = new WorkflowStub();
+        ContractResponse contract = mock(ContractResponse.class);
         when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(client.getId());
-        when(applicationContext.containsBean("bidService")).thenReturn(true);
-        when(applicationContext.containsBean("contractService")).thenReturn(true);
-        when(applicationContext.getBean("bidService")).thenReturn(workflowStub);
-        when(applicationContext.getBean("contractService")).thenReturn(workflowStub);
+        when(contractService.createFromBid(task.getId(), bidId)).thenReturn(contract);
         when(taskRepository.save(task)).thenReturn(task);
 
-        Object response = taskService.selectBid(task.getId(), bidId);
+        ContractResponse response = taskService.selectBid(task.getId(), bidId);
 
-        assertThat(response).isEqualTo("contract");
+        assertThat(response).isSameAs(contract);
         assertThat(task.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
-        assertThat(workflowStub.acceptedBidId).isEqualTo(bidId);
+        verify(bidService).acceptBid(bidId);
+        verify(bidService).voidAllBidsExcept(task.getId(), bidId);
     }
 
     @Test
@@ -178,18 +181,15 @@ class TaskServiceTest {
     void cancelTask_whenOpenTaskHasNoContract_thenCancelsAndVoidsBids() {
         User client = user("client");
         Task task = task(client, TaskStatus.OPEN);
-        WorkflowStub workflowStub = new WorkflowStub();
         when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(client.getId());
         when(contractRepository.findByTask_Id(task.getId())).thenReturn(Optional.empty());
-        when(applicationContext.containsBean("bidService")).thenReturn(true);
-        when(applicationContext.getBean("bidService")).thenReturn(workflowStub);
         when(taskRepository.save(task)).thenReturn(task);
 
         TaskResponse response = taskService.cancelTask(task.getId());
 
         assertThat(response.status()).isEqualTo(TaskStatus.CANCELLED);
-        assertThat(workflowStub.voidedTaskId).isEqualTo(task.getId());
+        verify(bidService).voidAllBidsForTask(task.getId());
     }
 
     @Test
@@ -233,31 +233,5 @@ class TaskServiceTest {
         task.setDeadline(Instant.now().plusSeconds(3600));
         task.setStatus(status);
         return task;
-    }
-
-    public static class BidServiceStub {
-        public List<String> getBidsForTask(UUID taskId, RankingStrategy rankingStrategy) {
-            return List.of("ranked");
-        }
-    }
-
-    public static class WorkflowStub {
-        UUID acceptedBidId;
-        UUID voidedTaskId;
-
-        public void acceptBid(UUID bidId) {
-            acceptedBidId = bidId;
-        }
-
-        public void voidAllBidsExcept(UUID taskId, UUID bidId) {
-        }
-
-        public void voidAllBidsForTask(UUID taskId) {
-            voidedTaskId = taskId;
-        }
-
-        public String createFromBid(UUID taskId, UUID bidId) {
-            return "contract";
-        }
     }
 }
