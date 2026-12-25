@@ -10,7 +10,7 @@ import java.util.Set;
 public record RegisterRequest(
         @NotBlank @Size(min = 3, max = 50) String username,
         @NotBlank @Email String email,
-        @NotBlank @Size(min = 8) String password,
+        @NotBlank @Size(min = 8, max = 72) String password,
         @NotBlank @Size(max = 150) String fullName,
         String bio,
         @NotEmpty Set<RoleName> roles) {

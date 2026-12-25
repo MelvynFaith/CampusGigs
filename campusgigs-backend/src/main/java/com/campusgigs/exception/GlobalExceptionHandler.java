@@ -58,6 +58,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), ErrorCode.INVALID_STATE_TRANSITION);
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyRequests(TooManyRequestsException exception) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage(), ErrorCode.TOO_MANY_REQUESTS);
+    }
+
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(InvalidRequestException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), ErrorCode.VALIDATION_ERROR);

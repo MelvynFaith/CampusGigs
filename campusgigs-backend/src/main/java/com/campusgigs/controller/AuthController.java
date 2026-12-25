@@ -4,7 +4,10 @@ import com.campusgigs.dto.request.LoginRequest;
 import com.campusgigs.dto.request.RegisterRequest;
 import com.campusgigs.dto.response.ApiResponse;
 import com.campusgigs.dto.response.TokenResponse;
+import com.campusgigs.exception.UnauthorizedException;
+import com.campusgigs.security.LoginAttemptLimiter;
 import com.campusgigs.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -19,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter) {
         this.authService = authService;
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     @PostMapping("/register")
@@ -34,9 +39,18 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<TokenResponse>> login(
-            @Valid @RequestBody LoginRequest request) {
-        TokenResponse tokenResponse = authService.login(request);
-        return ResponseEntity.ok(ApiResponse.ok(tokenResponse, "Login successful"));
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        String address = httpRequest.getRemoteAddr();
+        loginAttemptLimiter.requireAllowed(request.email(), address);
+        try {
+            TokenResponse tokenResponse = authService.login(request);
+            loginAttemptLimiter.recordSuccess(request.email(), address);
+            return ResponseEntity.ok(ApiResponse.ok(tokenResponse, "Login successful"));
+        } catch (UnauthorizedException exception) {
+            loginAttemptLimiter.recordFailure(request.email(), address);
+            throw exception;
+        }
     }
 
     @PostMapping("/refresh")
