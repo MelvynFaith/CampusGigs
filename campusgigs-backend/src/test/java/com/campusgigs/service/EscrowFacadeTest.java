@@ -14,6 +14,7 @@ import com.campusgigs.domain.User;
 import com.campusgigs.domain.Wallet;
 import com.campusgigs.domain.enums.EscrowStatus;
 import com.campusgigs.exception.InsufficientFundsException;
+import com.campusgigs.exception.InvalidRequestException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
@@ -167,7 +168,7 @@ class EscrowFacadeTest {
         when(escrowLockRepository.findByContractIdForUpdate(contract.getId())).thenReturn(Optional.of(lock(contract, "100.00", "0.00")));
 
         assertThatThrownBy(() -> escrowFacade.partialSettle(contract, new BigDecimal("150.00")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     private User user(String username) {
