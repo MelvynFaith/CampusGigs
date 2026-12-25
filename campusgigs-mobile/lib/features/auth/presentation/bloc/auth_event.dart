@@ -28,6 +28,11 @@ final class AuthRegisterRequested extends AuthEvent {
   List<Object> get props => [params];
 }
 
+/// Sent once at startup.
+final class AuthRestoreRequested extends AuthEvent {
+  const AuthRestoreRequested();
+}
+
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }

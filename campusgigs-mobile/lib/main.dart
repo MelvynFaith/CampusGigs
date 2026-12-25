@@ -10,12 +10,16 @@ import 'core/network/session_tokens.dart';
 import 'core/network/sse_client.dart';
 import 'core/router/app_router.dart' as app_router;
 import 'core/theme/app_theme.dart';
+import 'features/auth/application/usecases/get_saved_user_usecase.dart';
 import 'features/auth/application/usecases/login_usecase.dart';
+import 'features/auth/application/usecases/refresh_user_usecase.dart';
 import 'features/auth/application/usecases/register_usecase.dart';
+import 'features/auth/data/datasources/auth_local_datasource.dart';
 import 'features/auth/data/datasources/auth_remote_datasource.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/bid/application/usecases/shortlist_bid_usecase.dart';
 import 'features/bid/application/usecases/submit_bid_usecase.dart';
 import 'features/bid/data/datasources/bid_remote_datasource.dart';
@@ -85,6 +89,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   setupDi();
+  GetIt.I<AuthBloc>().add(const AuthRestoreRequested());
   runApp(const CampusGigsApp());
 }
 
@@ -115,9 +120,17 @@ void setupDi() {
       () => AuthRemoteDataSourceImpl(GetIt.I<DioClient>()),
     );
   }
+  if (!GetIt.I.isRegistered<AuthLocalDataSource>()) {
+    GetIt.I.registerLazySingleton<AuthLocalDataSource>(
+      () => AuthLocalDataSourceImpl(GetIt.I<SessionTokens>()),
+    );
+  }
   if (!GetIt.I.isRegistered<AuthRepository>()) {
     GetIt.I.registerLazySingleton<AuthRepository>(
-      () => AuthRepositoryImpl(GetIt.I<AuthRemoteDataSource>()),
+      () => AuthRepositoryImpl(
+        remoteDataSource: GetIt.I<AuthRemoteDataSource>(),
+        localDataSource: GetIt.I<AuthLocalDataSource>(),
+      ),
     );
   }
   if (!GetIt.I.isRegistered<LoginUseCase>()) {
@@ -135,6 +148,8 @@ void setupDi() {
       () => AuthBloc(
         loginUseCase: GetIt.I<LoginUseCase>(),
         registerUseCase: GetIt.I<RegisterUseCase>(),
+        getSavedUserUseCase: GetSavedUserUseCase(GetIt.I<AuthRepository>()),
+        refreshUserUseCase: RefreshUserUseCase(GetIt.I<AuthRepository>()),
         tokens: GetIt.I<SessionTokens>(),
       ),
     );
