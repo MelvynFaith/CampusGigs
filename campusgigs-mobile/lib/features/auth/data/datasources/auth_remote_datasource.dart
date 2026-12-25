@@ -1,7 +1,8 @@
+import 'package:dio/dio.dart';
+
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/user_model.dart';
-import 'package:dio/dio.dart';
 
 abstract interface class AuthRemoteDataSource {
   Future<AuthSessionModel> login({

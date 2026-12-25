@@ -27,14 +27,26 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
-
-      - name: Cache Maven packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('campusgigs-backend/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+          cache: maven
+          cache-dependency-path: campusgigs-backend/pom.xml
 
       # Tests use Testcontainers PostgreSQL; Docker is preinstalled on ubuntu-latest.
-      - name: Run tests
-        run: mvn --batch-mode test
+      - name: Run tests and check coverage
+        run: mvn --batch-mode verify
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start the whole stack
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+          docker compose up --build --detach --wait --wait-timeout 120
+
+      - name: Check that the API answers
+        run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8080/actuator/health
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs

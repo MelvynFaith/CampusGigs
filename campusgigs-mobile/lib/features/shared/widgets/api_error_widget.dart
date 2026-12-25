@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/error/failures.dart';
+import '../../../core/theme/app_colors.dart';
 
 final class ApiErrorWidget extends StatelessWidget {
   final Failure failure;
