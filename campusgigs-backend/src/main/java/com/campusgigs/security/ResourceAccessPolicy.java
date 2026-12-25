@@ -6,6 +6,8 @@ public interface ResourceAccessPolicy {
 
     UUID currentUserId();
 
+    boolean isAdmin();
+
     void requireAdmin();
 
     void requireContractParticipant(UUID contractId);

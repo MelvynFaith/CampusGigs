@@ -48,8 +48,8 @@ public class SseEmitterService {
         sendEvent(taskId, "task-status", payload, userId -> true);
     }
 
-    public void sendBidEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "bid-submitted", payload, userId -> true);
+    public void sendBidEvent(UUID taskId, UUID taskOwnerId, Object payload) {
+        sendEvent(taskId, "bid-submitted", payload, taskOwnerId::equals);
     }
 
     public void sendDisputeEvent(UUID taskId, Set<UUID> recipients, Object payload) {

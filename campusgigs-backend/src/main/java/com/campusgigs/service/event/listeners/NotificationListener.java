@@ -5,6 +5,7 @@ import com.campusgigs.domain.ChatMessage;
 import com.campusgigs.domain.Contract;
 import com.campusgigs.domain.Dispute;
 import com.campusgigs.domain.Milestone;
+import com.campusgigs.dto.response.BidResponse;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.service.SseEmitterService;
 import com.campusgigs.service.event.BidSubmittedEvent;
@@ -49,11 +50,8 @@ public class NotificationListener {
         Bid bid = event.getBid();
         sseEmitterService.sendBidEvent(
                 bid.getTask().getId(),
-                Map.of(
-                        "taskId", bid.getTask().getId(),
-                        "bidId", bid.getId(),
-                        "freelancerId", bid.getFreelancer().getId(),
-                        "status", bid.getStatus()));
+                bid.getTask().getClient().getId(),
+                BidResponse.from(bid));
     }
 
     @EventListener
