@@ -5,6 +5,11 @@ import '../entities/bid_entity.dart';
 
 abstract interface class BidRepository {
   Future<Either<Failure, BidEntity>> submitBid(SubmitBidParams params);
+
+  Future<Either<Failure, BidEntity>> updateBid(
+    String bidId,
+    SubmitBidParams params,
+  );
 }
 
 final class SubmitBidParams {

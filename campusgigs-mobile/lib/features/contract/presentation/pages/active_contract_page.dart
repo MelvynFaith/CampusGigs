@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,10 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/attachments/attachment_upload.dart';
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
-import '../../../../core/error/failures.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -19,6 +15,7 @@ import '../../../chat/presentation/widgets/chat_entry_button.dart';
 import '../../../dispute/domain/repositories/dispute_repository.dart';
 import '../../../dispute/presentation/bloc/dispute_bloc.dart';
 import '../../../dispute/presentation/bloc/dispute_event.dart';
+import '../../../dispute/presentation/bloc/dispute_lookup_cubit.dart';
 import '../../../dispute/presentation/bloc/dispute_state.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/escrow_progress_bar.dart';
@@ -51,8 +48,8 @@ final class ActiveContractPage extends StatelessWidget {
         BlocProvider<DisputeBloc>(
           create: (_) => GetIt.I<DisputeBloc>(),
         ),
-        BlocProvider<_ContractDisputeLookupCubit>(
-          create: (_) => _ContractDisputeLookupCubit(GetIt.I<DioClient>()),
+        BlocProvider<DisputeLookupCubit>(
+          create: (_) => DisputeLookupCubit(GetIt.I<DisputeRepository>()),
         ),
       ],
       child: _ActiveContractView(contractId: contractId),
@@ -91,12 +88,17 @@ final class _ActiveContractView extends StatelessWidget {
             }
           },
         ),
-        BlocListener<_ContractDisputeLookupCubit, _ContractDisputeLookupState>(
+        BlocListener<DisputeLookupCubit, DisputeLookupState>(
           listener: (context, state) {
             switch (state) {
-              case _ContractDisputeLookupSuccess():
-                context.go(state.route);
-              case _ContractDisputeLookupFailure():
+              case DisputeLookupSuccess():
+                context.go(
+                  (state.forAdmin
+                          ? RouteConstants.adminDispute
+                          : RouteConstants.dispute)
+                      .replaceFirst(':id', state.disputeId),
+                );
+              case DisputeLookupFailure():
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(state.failure.message)),
                 );
@@ -110,13 +112,12 @@ final class _ActiveContractView extends StatelessWidget {
         builder: (context, contractState) {
           return BlocBuilder<DisputeBloc, DisputeState>(
             builder: (context, disputeState) {
-              return BlocBuilder<_ContractDisputeLookupCubit,
-                  _ContractDisputeLookupState>(
+              return BlocBuilder<DisputeLookupCubit, DisputeLookupState>(
                 builder: (context, lookupState) {
                   return LoadingOverlay(
                     isLoading: contractState is ContractLoading ||
                         disputeState is DisputeLoading ||
-                        lookupState is _ContractDisputeLookupLoading,
+                        lookupState is DisputeLookupLoading,
                     child: Scaffold(
                       appBar: AppBar(
                         title: const Text('Active Contract'),
@@ -349,9 +350,8 @@ final class _ContractContent extends StatelessWidget {
           CgButton.ink(
             label: 'View dispute',
             trailingIcon: Icons.gavel_rounded,
-            onPressed: () => context
-                .read<_ContractDisputeLookupCubit>()
-                .loadForContract(contract.id),
+            onPressed: () =>
+                context.read<DisputeLookupCubit>().find(contract.id),
           ),
           const SizedBox(height: 12),
         ],
@@ -359,8 +359,8 @@ final class _ContractContent extends StatelessWidget {
           CgButton.ghost(
             label: 'Admin review',
             onPressed: () => context
-                .read<_ContractDisputeLookupCubit>()
-                .loadAdminForContract(contract.id),
+                .read<DisputeLookupCubit>()
+                .find(contract.id, forAdmin: true),
           ),
           const SizedBox(height: 12),
         ],
@@ -590,7 +590,8 @@ final class _DeliveryProofSheetState extends State<_DeliveryProofSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: AppColors.chip,
                   borderRadius: BorderRadius.circular(12),
@@ -661,101 +662,5 @@ final class _InfoNote extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-sealed class _ContractDisputeLookupState {
-  const _ContractDisputeLookupState();
-}
-
-final class _ContractDisputeLookupInitial extends _ContractDisputeLookupState {
-  const _ContractDisputeLookupInitial();
-}
-
-final class _ContractDisputeLookupLoading extends _ContractDisputeLookupState {
-  const _ContractDisputeLookupLoading();
-}
-
-final class _ContractDisputeLookupSuccess extends _ContractDisputeLookupState {
-  final String route;
-
-  const _ContractDisputeLookupSuccess(this.route);
-}
-
-final class _ContractDisputeLookupFailure extends _ContractDisputeLookupState {
-  final Failure failure;
-
-  const _ContractDisputeLookupFailure(this.failure);
-}
-
-final class _ContractDisputeLookupCubit
-    extends Cubit<_ContractDisputeLookupState> {
-  final DioClient dioClient;
-
-  _ContractDisputeLookupCubit(this.dioClient)
-      : super(const _ContractDisputeLookupInitial());
-
-  void loadForContract(String contractId) {
-    _load(contractId, admin: false);
-  }
-
-  void loadAdminForContract(String contractId) {
-    _load(contractId, admin: true);
-  }
-
-  void _load(String contractId, {required bool admin}) {
-    emit(const _ContractDisputeLookupLoading());
-    dioClient.get<Map<String, dynamic>>(
-      ApiConstants.disputes,
-      queryParameters: {'contractId': contractId},
-    ).then<void>((response) {
-      final disputeId = _disputeIdFrom(response.data);
-      if (disputeId == null || disputeId.isEmpty) {
-        emit(_ContractDisputeLookupFailure(
-          NotFoundFailure('No dispute found for this contract'),
-        ));
-        return;
-      }
-      final route =
-          (admin ? RouteConstants.adminDispute : RouteConstants.dispute)
-              .replaceFirst(':id', disputeId);
-      emit(_ContractDisputeLookupSuccess(route));
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(_ContractDisputeLookupFailure(_failureFrom(error)));
-      }
-    });
-  }
-
-  String? _disputeIdFrom(Map<String, dynamic>? body) {
-    final data = body?['data'] ?? body;
-    if (data is List && data.isNotEmpty) {
-      final first = data.first;
-      if (first is Map) {
-        return (first['id'] ?? first['disputeId'])?.toString();
-      }
-    }
-    if (data is Map<String, dynamic>) {
-      final list = data['content'] ?? data['items'] ?? data['disputes'];
-      if (list is List && list.isNotEmpty) {
-        final first = list.first;
-        if (first is Map) {
-          return (first['id'] ?? first['disputeId'])?.toString();
-        }
-      }
-      return (data['id'] ?? data['disputeId'])?.toString();
-    }
-    return null;
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-      return NetworkFailure(error.message ?? 'Unable to load dispute');
-    }
-    return NetworkFailure('Unable to load dispute');
   }
 }

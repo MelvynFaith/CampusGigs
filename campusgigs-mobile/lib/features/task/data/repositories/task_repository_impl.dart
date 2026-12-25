@@ -99,6 +99,43 @@ final class TaskRepositoryImpl implements TaskRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<TaskEntity>>> getMyTasks() {
+    return _guard(remoteDataSource.getMyTasks);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> selectBid({
+    required String taskId,
+    required String bidId,
+  }) {
+    return _guard(() async {
+      await remoteDataSource.selectBid(taskId: taskId, bidId: bidId);
+      return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, Unit>> cancelTask(String taskId) {
+    return _guard(() async {
+      await remoteDataSource.cancelTask(taskId);
+      return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, String>> getContractId(String taskId) {
+    return _guard(() => remoteDataSource.getContractId(taskId));
+  }
+
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() request) async {
+    try {
+      return right(await request());
+    } on DioException catch (error) {
+      return left(_failureFrom(error));
+    }
+  }
+
   Failure _failureFrom(DioException error) {
     final mapped = error.error;
     if (mapped is Failure) {

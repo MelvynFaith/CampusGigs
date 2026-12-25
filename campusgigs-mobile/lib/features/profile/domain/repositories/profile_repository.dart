@@ -8,6 +8,7 @@ import '../entities/review_entity.dart';
 abstract interface class ProfileRepository {
   Future<Either<Failure, DashboardEntity>> getDashboard(String currentUserId);
   Future<Either<Failure, ProfileEntity>> getProfile(String userId);
+  Future<Either<Failure, Unit>> updateProfile(UpdateProfileParams params);
   Future<Either<Failure, ReviewEntity>> submitReview(
     SubmitReviewParams params,
   );
@@ -16,6 +17,27 @@ abstract interface class ProfileRepository {
     String category,
     String? description,
   );
+}
+
+final class UpdateProfileParams {
+  final String username;
+  final String fullName;
+  final String bio;
+  final List<String> skillTags;
+
+  const UpdateProfileParams({
+    required this.username,
+    required this.fullName,
+    required this.bio,
+    required this.skillTags,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'username': username,
+        'fullName': fullName,
+        'bio': bio,
+        'skillTags': skillTags,
+      };
 }
 
 final class SubmitReviewParams {
