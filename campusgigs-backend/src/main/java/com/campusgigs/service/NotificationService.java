@@ -117,6 +117,11 @@ public class NotificationService {
         if (newStatus == oldStatus || newStatus == TaskStatus.OPEN) {
             return;
         }
+        // Going back to work has its own message, see notifyRevisionRequested and
+        // notifyMilestoneAccepted. "Contract started" would be wrong here.
+        if (newStatus == TaskStatus.IN_PROGRESS && oldStatus != TaskStatus.OPEN) {
+            return;
+        }
         Task task = contract.getTask();
         notifyContractParty(contract, task, newStatus, true);
         notifyContractParty(contract, task, newStatus, false);
@@ -136,6 +141,20 @@ public class NotificationService {
                 NotificationType.CONTRACT_STATUS_CHANGED,
                 copy.title(),
                 copy.body(),
+                "CONTRACT",
+                contract.getId(),
+                task.getId(),
+                null);
+    }
+
+    @Transactional
+    public void notifyRevisionRequested(Contract contract, String reason) {
+        Task task = contract.getTask();
+        create(
+                contract.getFreelancer().getId(),
+                NotificationType.CONTRACT_STATUS_CHANGED,
+                "Revision requested",
+                "Changes requested on \"" + task.getTitle() + "\": " + reason,
                 "CONTRACT",
                 contract.getId(),
                 task.getId(),

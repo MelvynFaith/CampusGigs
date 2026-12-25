@@ -65,7 +65,10 @@ final class ContractBloc extends Bloc<ContractEvent, ContractState> {
     ContractRevisionRequested event,
     Emitter<ContractState> emit,
   ) async {
-    await _emitMutation(emit, requestRevisionUseCase(event.contractId));
+    await _emitMutation(
+      emit,
+      requestRevisionUseCase(event.contractId, event.reason),
+    );
   }
 
   Future<void> _onMilestoneAcceptRequested(

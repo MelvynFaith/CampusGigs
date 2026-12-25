@@ -12,7 +12,10 @@ abstract interface class ContractRepository {
     List<AttachmentUpload> files,
   });
   Future<Either<Failure, ContractEntity>> acceptDelivery(String contractId);
-  Future<Either<Failure, ContractEntity>> requestRevision(String contractId);
+  Future<Either<Failure, ContractEntity>> requestRevision(
+    String contractId,
+    String reason,
+  );
   Future<Either<Failure, ContractEntity>> acceptMilestone({
     required String contractId,
     required String milestoneId,

@@ -6,6 +6,7 @@ import com.campusgigs.domain.DisputeEvidence;
 import com.campusgigs.domain.DisputeEvidenceAttachment;
 import com.campusgigs.domain.User;
 import com.campusgigs.domain.enums.DisputeStatus;
+import com.campusgigs.domain.enums.MilestoneStatus;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.DisputeRequest;
 import com.campusgigs.dto.request.DisputeResolutionRequest;
@@ -20,6 +21,7 @@ import com.campusgigs.repository.DisputeEvidenceAttachmentMeta;
 import com.campusgigs.repository.DisputeEvidenceAttachmentRepository;
 import com.campusgigs.repository.DisputeEvidenceRepository;
 import com.campusgigs.repository.DisputeRepository;
+import com.campusgigs.repository.MilestoneRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
 import com.campusgigs.security.ResourceAccessPolicy;
@@ -28,6 +30,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,6 +51,7 @@ public class DisputeService {
     private final DisputeEvidenceAttachmentRepository attachmentRepository;
     private final ContractRepository contractRepository;
     private final TaskRepository taskRepository;
+    private final MilestoneRepository milestoneRepository;
     private final UserRepository userRepository;
     private final EscrowFacade escrowFacade;
     private final ContractEventPublisher eventPublisher;
@@ -59,6 +63,7 @@ public class DisputeService {
             DisputeEvidenceAttachmentRepository attachmentRepository,
             ContractRepository contractRepository,
             TaskRepository taskRepository,
+            MilestoneRepository milestoneRepository,
             UserRepository userRepository,
             EscrowFacade escrowFacade,
             ContractEventPublisher eventPublisher,
@@ -68,6 +73,7 @@ public class DisputeService {
         this.attachmentRepository = attachmentRepository;
         this.contractRepository = contractRepository;
         this.taskRepository = taskRepository;
+        this.milestoneRepository = milestoneRepository;
         this.userRepository = userRepository;
         this.escrowFacade = escrowFacade;
         this.eventPublisher = eventPublisher;
@@ -88,9 +94,10 @@ public class DisputeService {
         TaskStatus previousStatus = contract.getStatus();
 
         if (!SYSTEM_ADMIN_UUID.equals(raisedByUserId)
-                && contract.getStatus() != TaskStatus.PENDING_REVIEW) {
+                && contract.getStatus() != TaskStatus.PENDING_REVIEW
+                && !hasDeliveredMilestoneInProgress(contract)) {
             throw new InvalidStateTransitionException(
-                    "Can only raise dispute when contract is PENDING_REVIEW. Current status: "
+                    "Can only raise a dispute on delivered work. Current status: "
                             + contract.getStatus());
         }
         if (disputeRepository.existsActiveDisputeByContractId(contractId)) {
@@ -291,12 +298,30 @@ public class DisputeService {
         Dispute savedDispute = disputeRepository.save(dispute);
 
         Contract contract = lockContract(dispute.getContractId());
-        transitionContractAndTask(contract, TaskStatus.PENDING_REVIEW);
-        eventPublisher.publishStatusChanged(
-                contract,
-                TaskStatus.DISPUTED,
-                TaskStatus.PENDING_REVIEW);
+        TaskStatus restored = statusBeforeDispute(contract);
+        transitionContractAndTask(contract, restored);
+        eventPublisher.publishStatusChanged(contract, TaskStatus.DISPUTED, restored);
         return response(savedDispute);
+    }
+
+    private boolean hasDeliveredMilestoneInProgress(Contract contract) {
+        return contract.isMilestoneBased()
+                && contract.getStatus() == TaskStatus.IN_PROGRESS
+                && hasMilestone(contract, Set.of(MilestoneStatus.DELIVERED));
+    }
+
+    private TaskStatus statusBeforeDispute(Contract contract) {
+        boolean workLeft = contract.isMilestoneBased()
+                && hasMilestone(
+                        contract,
+                        Set.of(MilestoneStatus.PENDING, MilestoneStatus.REVISION_REQUESTED));
+        return workLeft ? TaskStatus.IN_PROGRESS : TaskStatus.PENDING_REVIEW;
+    }
+
+    private boolean hasMilestone(Contract contract, Set<MilestoneStatus> statuses) {
+        return milestoneRepository.findByContractIdOrderByOrderIndexAsc(contract.getId())
+                .stream()
+                .anyMatch(milestone -> statuses.contains(milestone.getStatus()));
     }
 
     private void transitionContractAndTask(Contract contract, TaskStatus status) {

@@ -170,7 +170,10 @@ final class _ContractContent extends StatelessWidget {
     final isTerminal = contract.status == ContractStatus.completed ||
         contract.status == ContractStatus.refunded ||
         contract.status == ContractStatus.partiallySettled;
-    final canDispute = !isDisputed && !isTerminal;
+    final hasDeliveredMilestone = contract.isMilestoneBased &&
+        contract.milestones.any((m) => m.status == MilestoneStatus.delivered);
+    final canDispute = (isClient || isFreelancer) &&
+        (isPendingReview || (isActive && hasDeliveredMilestone));
 
     final released = _releasedAmount(contract);
     final held = (contract.escrowTotal - released).clamp(0, double.infinity);
@@ -302,6 +305,8 @@ final class _ContractContent extends StatelessWidget {
                 : null,
             onAcceptMilestone:
                 isClient ? (m) => _acceptMilestone(context, m) : null,
+            onRequestRevision:
+                isClient ? () => _requestRevision(context) : null,
           ),
         ],
         const SizedBox(height: 22),
@@ -313,7 +318,7 @@ final class _ContractContent extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (isClient && isPendingReview) ...[
+        if (isClient && isPendingReview && !contract.isMilestoneBased) ...[
           Row(
             children: [
               Expanded(
@@ -328,9 +333,7 @@ final class _ContractContent extends StatelessWidget {
               Expanded(
                 child: CgButton.ghost(
                   label: 'Request revision',
-                  onPressed: () => context.read<ContractBloc>().add(
-                        ContractRevisionRequested(contract.id),
-                      ),
+                  onPressed: () => _requestRevision(context),
                 ),
               ),
             ],
@@ -423,34 +426,30 @@ final class _ContractContent extends StatelessWidget {
     };
   }
 
+  Future<void> _requestRevision(BuildContext context) async {
+    final reason = await _askReason(context, 'Request revision');
+    if (reason == null || !context.mounted) return;
+    context
+        .read<ContractBloc>()
+        .add(ContractRevisionRequested(contract.id, reason));
+  }
+
   Future<void> _raiseDispute(BuildContext context, String contractId) async {
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('Raise Dispute'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(labelText: 'Reason'),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, controller.text),
-                child: const Text('Submit')),
-          ],
-        );
-      },
-    );
-    if (reason == null || reason.isEmpty || !context.mounted) return;
+    final reason = await _askReason(context, 'Raise Dispute');
+    if (reason == null || !context.mounted) return;
     context.read<DisputeBloc>().add(
           DisputeRaiseRequested(
             RaiseDisputeParams(contractId: contractId, reason: reason),
           ),
         );
+  }
+
+  Future<String?> _askReason(BuildContext context, String title) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _ReasonDialog(title: title),
+    );
+    return reason == null || reason.isEmpty ? null : reason;
   }
 
   void _deliverMilestone(BuildContext context, MilestoneEntity milestone) {
@@ -475,6 +474,46 @@ final class _ContractContent extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+final class _ReasonDialog extends StatefulWidget {
+  final String title;
+
+  const _ReasonDialog({required this.title});
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+final class _ReasonDialogState extends State<_ReasonDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        decoration: const InputDecoration(labelText: 'Reason'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Submit'),
+        ),
+      ],
     );
   }
 }
