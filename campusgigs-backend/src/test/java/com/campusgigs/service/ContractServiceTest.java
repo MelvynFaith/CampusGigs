@@ -152,6 +152,7 @@ class ContractServiceTest {
         ContractResponse response = contractService.acceptDelivery(contract.getId());
 
         assertThat(response.status()).isEqualTo(TaskStatus.COMPLETED);
+        verify(escrowFacade).releaseAll(contract);
         verify(eventPublisher).publishStatusChanged(contract, TaskStatus.PENDING_REVIEW, TaskStatus.COMPLETED);
     }
 

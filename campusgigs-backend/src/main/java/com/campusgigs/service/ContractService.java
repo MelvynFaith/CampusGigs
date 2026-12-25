@@ -155,6 +155,7 @@ public class ContractService {
         }
 
         requireStatus(contract, TaskStatus.PENDING_REVIEW);
+        escrowFacade.releaseAll(contract);
         transitionContractAndTask(contract, TaskStatus.COMPLETED);
         eventPublisher.publishStatusChanged(
                 contract,
@@ -220,6 +221,8 @@ public class ContractService {
         eventPublisher.publishMilestoneAccepted(contract, milestone);
 
         if (milestoneRepository.allMilestonesAccepted(contractId)) {
+            // Pays out what per-milestone rounding left in escrow.
+            escrowFacade.releaseAll(contract);
             transitionContractAndTask(contract, TaskStatus.COMPLETED);
             eventPublisher.publishStatusChanged(
                     contract,
