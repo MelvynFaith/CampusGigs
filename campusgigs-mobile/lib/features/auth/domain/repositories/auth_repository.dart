@@ -16,4 +16,9 @@ abstract interface class AuthRepository {
     required String fullName,
     required List<String> roles,
   });
+
+  /// The user who was signed in when the app was last closed, or null.
+  Future<UserEntity?> getSavedUser();
+
+  Future<Either<Failure, UserEntity>> refreshUser();
 }

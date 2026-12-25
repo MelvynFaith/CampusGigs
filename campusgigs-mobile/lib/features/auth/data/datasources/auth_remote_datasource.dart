@@ -16,6 +16,8 @@ abstract interface class AuthRemoteDataSource {
     required String fullName,
     required List<String> roles,
   });
+
+  Future<UserModel> getCurrentUser();
 }
 
 final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -62,17 +64,27 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return _sessionFrom(data);
   }
 
-  Future<AuthSessionModel> _sessionFrom(Map<String, dynamic> tokens) async {
-    final accessToken = (tokens['accessToken'] ?? '').toString();
+  @override
+  Future<UserModel> getCurrentUser() => _getUser();
+
+  Future<UserModel> _getUser([Options? options]) async {
     final response = await dioClient.get<Map<String, dynamic>>(
       ApiConstants.me,
-      options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+      options: options,
     );
-    final user = (response.data?['data'] ?? const <String, dynamic>{})
-        as Map<String, dynamic>;
+    return UserModel.fromJson(
+      (response.data?['data'] ?? const <String, dynamic>{})
+          as Map<String, dynamic>,
+    );
+  }
+
+  Future<AuthSessionModel> _sessionFrom(Map<String, dynamic> tokens) async {
+    final accessToken = (tokens['accessToken'] ?? '').toString();
 
     return AuthSessionModel(
-      user: UserModel.fromJson(user),
+      user: await _getUser(
+        Options(headers: {'Authorization': 'Bearer $accessToken'}),
+      ),
       accessToken: accessToken,
       refreshToken: (tokens['refreshToken'] ?? '').toString(),
     );
