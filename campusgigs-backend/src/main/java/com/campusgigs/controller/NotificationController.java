@@ -38,11 +38,10 @@ public class NotificationController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<NotificationResponse>>> getNotifications(
-            @RequestParam(name = "before", required = false) String before,
+            @RequestParam(name = "before", required = false) Instant before,
             @RequestParam(name = "size", required = false) Integer size) {
-        Instant cursor = (before == null || before.isBlank()) ? null : Instant.parse(before);
         List<NotificationResponse> notifications =
-                notificationService.getNotifications(cursor, size);
+                notificationService.getNotifications(before, size);
         return ResponseEntity.ok(
                 ApiResponse.ok(notifications, "Notifications retrieved"));
     }
