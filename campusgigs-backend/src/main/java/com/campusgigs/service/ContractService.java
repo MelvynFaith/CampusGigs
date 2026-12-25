@@ -138,6 +138,7 @@ public class ContractService {
             // PENDING_REVIEW. Earlier milestones keep the contract IN_PROGRESS
             // so the freelancer can keep delivering subsequent milestones.
             if (hasDeliverableMilestone(contract)) {
+                eventPublisher.publishMilestoneDelivered(contract, milestone);
                 return response(contract, milestones(contract));
             }
         }

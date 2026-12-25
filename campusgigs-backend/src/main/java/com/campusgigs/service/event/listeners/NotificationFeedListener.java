@@ -9,6 +9,7 @@ import com.campusgigs.service.event.ChatMessageSentEvent;
 import com.campusgigs.service.event.ContractStatusChangedEvent;
 import com.campusgigs.service.event.DisputeRaisedEvent;
 import com.campusgigs.service.event.MilestoneAcceptedEvent;
+import com.campusgigs.service.event.MilestoneDeliveredEvent;
 import com.campusgigs.service.event.RevisionRequestedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -48,6 +49,13 @@ public class NotificationFeedListener {
     @EventListener
     public void onRevisionRequested(RevisionRequestedEvent event) {
         notificationService.notifyRevisionRequested(event.getContract(), event.getReason());
+    }
+
+    @EventListener
+    public void onMilestoneDelivered(MilestoneDeliveredEvent event) {
+        notificationService.notifyMilestoneDelivered(
+                event.getContract(),
+                event.getMilestone());
     }
 
     @EventListener

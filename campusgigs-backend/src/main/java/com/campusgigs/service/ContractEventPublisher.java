@@ -11,6 +11,7 @@ import com.campusgigs.service.event.ChatMessageSentEvent;
 import com.campusgigs.service.event.ContractStatusChangedEvent;
 import com.campusgigs.service.event.DisputeRaisedEvent;
 import com.campusgigs.service.event.MilestoneAcceptedEvent;
+import com.campusgigs.service.event.MilestoneDeliveredEvent;
 import com.campusgigs.service.event.RevisionLimitReachedEvent;
 import com.campusgigs.service.event.RevisionRequestedEvent;
 import java.util.UUID;
@@ -38,6 +39,13 @@ public class ContractEventPublisher {
                 contract,
                 oldStatus,
                 newStatus));
+    }
+
+    public void publishMilestoneDelivered(Contract contract, Milestone milestone) {
+        eventPublisher.publishEvent(new MilestoneDeliveredEvent(
+                this,
+                contract,
+                milestone));
     }
 
     public void publishMilestoneAccepted(Contract contract, Milestone milestone) {
