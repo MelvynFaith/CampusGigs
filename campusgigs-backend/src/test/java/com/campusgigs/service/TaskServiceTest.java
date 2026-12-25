@@ -149,7 +149,7 @@ class TaskServiceTest {
         Task task = task(client, TaskStatus.OPEN);
         UUID bidId = UUID.randomUUID();
         WorkflowStub workflowStub = new WorkflowStub();
-        when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
+        when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(client.getId());
         when(applicationContext.containsBean("bidService")).thenReturn(true);
         when(applicationContext.containsBean("contractService")).thenReturn(true);
@@ -167,7 +167,7 @@ class TaskServiceTest {
     @Test
     void selectBid_whenNotOwner_thenThrowsException() {
         Task task = task(user("client"), TaskStatus.OPEN);
-        when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
+        when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(UUID.randomUUID());
 
         assertThatThrownBy(() -> taskService.selectBid(task.getId(), UUID.randomUUID()))
@@ -179,7 +179,7 @@ class TaskServiceTest {
         User client = user("client");
         Task task = task(client, TaskStatus.OPEN);
         WorkflowStub workflowStub = new WorkflowStub();
-        when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
+        when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(client.getId());
         when(contractRepository.findByTask_Id(task.getId())).thenReturn(Optional.empty());
         when(applicationContext.containsBean("bidService")).thenReturn(true);
@@ -196,7 +196,7 @@ class TaskServiceTest {
     void cancelTask_whenContractExists_thenThrowsException() {
         User client = user("client");
         Task task = task(client, TaskStatus.OPEN);
-        when(taskRepository.findById(task.getId())).thenReturn(Optional.of(task));
+        when(taskRepository.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
         when(authProxy.currentUserId()).thenReturn(client.getId());
         when(contractRepository.findByTask_Id(task.getId())).thenReturn(Optional.of(new com.campusgigs.domain.Contract()));
 

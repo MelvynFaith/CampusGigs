@@ -136,7 +136,7 @@ public class TaskService {
     }
 
     private Task findClientOwnedOpenTask(UUID taskId) {
-        Task task = taskRepository.findById(taskId)
+        Task task = taskRepository.findByIdForUpdate(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         if (!task.getClient().getId().equals(authProxy.currentUserId())) {
             throw new UnauthorizedException("Task ownership required");

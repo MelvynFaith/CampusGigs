@@ -77,13 +77,14 @@ public class DisputeService {
     @Transactional
     public DisputeResponse raiseDispute(DisputeRequest request) {
         UUID userId = authProxy.currentUserId();
+        lockContract(request.contractId());
         authProxy.requireContractParticipant(request.contractId());
         return response(raiseDispute(request.contractId(), userId, request.reason()));
     }
 
     @Transactional
     public Dispute raiseDispute(UUID contractId, UUID raisedByUserId, String reason) {
-        Contract contract = findContract(contractId);
+        Contract contract = lockContract(contractId);
         TaskStatus previousStatus = contract.getStatus();
 
         if (!SYSTEM_ADMIN_UUID.equals(raisedByUserId)
@@ -198,7 +199,7 @@ public class DisputeService {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public DisputeResponse assignAdmin(UUID disputeId) {
         authProxy.requireAdmin();
-        Dispute dispute = findDispute(disputeId);
+        Dispute dispute = lockDispute(disputeId);
         requireDisputeStatus(dispute, DisputeStatus.RAISED);
         dispute.setAssignedAdminId(authProxy.currentUserId());
         dispute.setStatus(DisputeStatus.UNDER_REVIEW);
@@ -209,7 +210,7 @@ public class DisputeService {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public DisputeResponse openEvidenceWindow(UUID disputeId) {
         authProxy.requireAdmin();
-        Dispute dispute = findDispute(disputeId);
+        Dispute dispute = lockDispute(disputeId);
         requireDisputeStatus(dispute, DisputeStatus.UNDER_REVIEW);
         dispute.setEvidenceDeadline(Instant.now().plusSeconds(EVIDENCE_WINDOW_SECONDS));
         dispute.setStatus(DisputeStatus.EVIDENCE_COLLECTION);
@@ -220,7 +221,7 @@ public class DisputeService {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public DisputeResponse beginDeliberation(UUID disputeId) {
         authProxy.requireAdmin();
-        Dispute dispute = findDispute(disputeId);
+        Dispute dispute = lockDispute(disputeId);
         requireDisputeStatus(dispute, DisputeStatus.EVIDENCE_COLLECTION);
         dispute.setStatus(DisputeStatus.DELIBERATING);
         return response(disputeRepository.save(dispute));
@@ -232,9 +233,9 @@ public class DisputeService {
             UUID disputeId,
             DisputeResolutionRequest request) {
         authProxy.requireAdmin();
-        Dispute dispute = findDispute(disputeId);
+        Dispute dispute = lockDispute(disputeId);
         requireDisputeStatus(dispute, DisputeStatus.DELIBERATING);
-        Contract contract = findContract(dispute.getContractId());
+        Contract contract = lockContract(dispute.getContractId());
         TaskStatus previousStatus = contract.getStatus();
 
         switch (request.resolution()) {
@@ -272,7 +273,7 @@ public class DisputeService {
 
     @Transactional
     public DisputeResponse withdrawDispute(UUID disputeId) {
-        Dispute dispute = findDispute(disputeId);
+        Dispute dispute = lockDispute(disputeId);
         if (SYSTEM_ADMIN_UUID.equals(dispute.getRaisedByUserId())) {
             throw new UnauthorizedException("Auto-raised disputes cannot be withdrawn");
         }
@@ -289,7 +290,7 @@ public class DisputeService {
         dispute.setStatus(DisputeStatus.WITHDRAWN);
         Dispute savedDispute = disputeRepository.save(dispute);
 
-        Contract contract = findContract(dispute.getContractId());
+        Contract contract = lockContract(dispute.getContractId());
         transitionContractAndTask(contract, TaskStatus.PENDING_REVIEW);
         eventPublisher.publishStatusChanged(
                 contract,
@@ -313,9 +314,14 @@ public class DisputeService {
         }
     }
 
-    private Contract findContract(UUID contractId) {
-        return contractRepository.findById(contractId)
+    private Contract lockContract(UUID contractId) {
+        return contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
+    }
+
+    private Dispute lockDispute(UUID disputeId) {
+        return disputeRepository.findByIdForUpdate(disputeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Dispute not found"));
     }
 
     private Dispute findDispute(UUID disputeId) {
