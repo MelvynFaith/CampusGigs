@@ -27,11 +27,11 @@ class SseEmitterServiceTest {
         TransactionSynchronizationManager.initSynchronization();
 
         service.sendTaskStatusEvent(taskId, Map.of("newStatus", "COMPLETED"));
-        assertThat(pending(emitter)).isEmpty();
+        assertThat(pending(emitter)).hasSize(1); // only the opening comment
 
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(TransactionSynchronization::afterCommit);
-        assertThat(pending(emitter)).isNotEmpty();
+        assertThat(pending(emitter)).hasSizeGreaterThan(1);
     }
 
     private Iterable<?> pending(ResponseBodyEmitter emitter) {

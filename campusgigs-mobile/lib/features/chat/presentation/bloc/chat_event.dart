@@ -14,16 +14,14 @@ sealed class ChatEvent extends Equatable {
 final class ChatStarted extends ChatEvent {
   final String contractId;
   final String taskId;
-  final String jwt;
 
   const ChatStarted({
     required this.contractId,
     required this.taskId,
-    required this.jwt,
   });
 
   @override
-  List<Object?> get props => [contractId, taskId, jwt];
+  List<Object?> get props => [contractId, taskId];
 }
 
 final class ChatLoadMoreRequested extends ChatEvent {

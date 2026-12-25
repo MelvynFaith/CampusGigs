@@ -1,14 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/network/session_tokens.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -76,19 +74,9 @@ final class _TaskDetailViewState extends State<_TaskDetailView> {
   @override
   void initState() {
     super.initState();
-    _connectSse();
-  }
-
-  Future<void> _connectSse() async {
-    final token = await GetIt.I<FlutterSecureStorage>().read(
-      key: SessionTokens.accessTokenKey,
-    );
-    if (!mounted || token == null || token.isEmpty) {
-      return;
-    }
-    context.read<TaskBloc>().add(
-          TaskSseConnectRequested(taskId: widget.taskId, jwt: token),
-        );
+    context
+        .read<TaskBloc>()
+        .add(TaskSseConnectRequested(taskId: widget.taskId));
   }
 
   @override

@@ -95,7 +95,10 @@ void setupDi() {
     );
   }
   if (!GetIt.I.isRegistered<SseClient>()) {
-    GetIt.I.registerLazySingleton<SseClient>(SseClient.new);
+    // One connection per bloc, so screens never close each other's stream.
+    GetIt.I.registerFactory<SseClient>(
+      () => SseClient(GetIt.I<DioClient>().dio),
+    );
   }
   if (!GetIt.I.isRegistered<FlutterSecureStorage>()) {
     GetIt.I.registerLazySingleton<FlutterSecureStorage>(
@@ -321,6 +324,7 @@ void setupDi() {
         getMessagesUseCase: GetIt.I<GetChatMessagesUseCase>(),
         sendMessageUseCase: GetIt.I<SendChatMessageUseCase>(),
         markReadUseCase: GetIt.I<MarkChatReadUseCase>(),
+        sseClient: GetIt.I<SseClient>(),
       ),
     );
   }
@@ -365,6 +369,7 @@ void setupDi() {
         getUnreadCountUseCase: GetIt.I<GetNotificationUnreadCountUseCase>(),
         markReadUseCase: GetIt.I<MarkNotificationReadUseCase>(),
         markAllReadUseCase: GetIt.I<MarkAllNotificationsReadUseCase>(),
+        sseClient: GetIt.I<SseClient>(),
       ),
     );
   }
