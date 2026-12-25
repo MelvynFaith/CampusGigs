@@ -139,6 +139,10 @@ public class DisputeService {
             throw new InvalidStateTransitionException(
                     "Evidence can only be submitted during EVIDENCE_COLLECTION");
         }
+        if (dispute.getEvidenceDeadline() != null
+                && Instant.now().isAfter(dispute.getEvidenceDeadline())) {
+            throw new InvalidStateTransitionException("The evidence window has closed");
+        }
         if (description == null || description.isBlank()) {
             throw new IllegalStateException("Evidence description is required");
         }
