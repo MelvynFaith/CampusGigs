@@ -174,15 +174,22 @@ final class TaskBloc extends Bloc<TaskEvent, TaskState> {
     _sseSubscription = sseClient.stream.listen(
       (event) => add(TaskSseEventReceived(event)),
     );
-    await sseClient.connect(event.taskId, event.jwt);
+    sseClient.connect(event.taskId);
   }
 
-  void _onSseEventReceived(
+  Future<void> _onSseEventReceived(
     TaskSseEventReceived event,
     Emitter<TaskState> emit,
-  ) {
+  ) async {
     final currentState = state;
     if (currentState is! TaskDetailSuccess) {
+      return;
+    }
+
+    if (event.event.type == SseEventType.reconnected ||
+        event.event.type == SseEventType.taskStatusChanged) {
+      final result = await getTaskDetailUseCase(currentState.task.id);
+      result.fold((_) {}, (task) => emit(TaskDetailSuccess(task)));
       return;
     }
 

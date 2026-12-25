@@ -33,9 +33,8 @@ final class NotificationBloc
     required this.getUnreadCountUseCase,
     required this.markReadUseCase,
     required this.markAllReadUseCase,
-    SseClient? sseClient,
-  })  : sseClient = sseClient ?? SseClient(),
-        super(const NotificationState()) {
+    required this.sseClient,
+  }) : super(const NotificationState()) {
     on<NotificationStarted>(_onStarted);
     on<NotificationRefreshRequested>(_onRefresh);
     on<NotificationLoadMoreRequested>(_onLoadMore);
@@ -59,7 +58,7 @@ final class NotificationBloc
     await _sseSubscription?.cancel();
     _sseSubscription = sseClient.stream
         .listen((sseEvent) => add(NotificationSseReceived(sseEvent)));
-    await sseClient.connectNotifications(event.jwt);
+    sseClient.connectNotifications();
   }
 
   Future<void> _onRefresh(
@@ -123,6 +122,10 @@ final class NotificationBloc
     NotificationSseReceived event,
     Emitter<NotificationState> emit,
   ) async {
+    if (event.event.type == SseEventType.reconnected) {
+      await _loadFirstPage(emit);
+      return;
+    }
     if (event.event.type != SseEventType.notification) {
       return;
     }

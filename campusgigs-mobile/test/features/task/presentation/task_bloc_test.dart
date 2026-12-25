@@ -9,6 +9,7 @@ import 'package:campusgigs_mobile/features/task/presentation/bloc/task_bloc.dart
 import 'package:campusgigs_mobile/features/task/presentation/bloc/task_event.dart';
 import 'package:campusgigs_mobile/features/task/presentation/bloc/task_state.dart';
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -25,7 +26,7 @@ void main() {
         getOpenTasksUseCase: GetOpenTasksUseCase(repository),
         getTaskDetailUseCase: GetTaskDetailUseCase(repository),
         createTaskUseCase: CreateTaskUseCase(repository),
-        sseClient: SseClient(),
+        sseClient: SseClient(Dio()),
       );
     });
 

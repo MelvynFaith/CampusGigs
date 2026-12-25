@@ -30,6 +30,7 @@ public class SseEmitterService {
         emitter.onCompletion(() -> removeEmitter(taskId, emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> removeEmitter(taskId, emitter));
+        confirmOpen(emitter);
         return emitter;
     }
 
@@ -41,7 +42,17 @@ public class SseEmitterService {
         emitter.onCompletion(() -> removeUserEmitter(userId, emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> removeUserEmitter(userId, emitter));
+        confirmOpen(emitter);
         return emitter;
+    }
+
+    /** Sends the response headers now, not with the first event. */
+    private void confirmOpen(SseEmitter emitter) {
+        try {
+            emitter.send(SseEmitter.event().comment("connected"));
+        } catch (IOException exception) {
+            emitter.completeWithError(exception);
+        }
     }
 
     public void sendTaskStatusEvent(UUID taskId, Object payload) {

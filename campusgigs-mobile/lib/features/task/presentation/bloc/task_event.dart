@@ -67,15 +67,11 @@ final class TaskDetailLoadRequested extends TaskEvent {
 
 final class TaskSseConnectRequested extends TaskEvent {
   final String taskId;
-  final String jwt;
 
-  const TaskSseConnectRequested({
-    required this.taskId,
-    required this.jwt,
-  });
+  const TaskSseConnectRequested({required this.taskId});
 
   @override
-  List<Object> get props => [taskId, jwt];
+  List<Object> get props => [taskId];
 }
 
 final class TaskSseEventReceived extends TaskEvent {

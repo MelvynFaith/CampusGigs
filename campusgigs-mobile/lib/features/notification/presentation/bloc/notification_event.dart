@@ -12,12 +12,7 @@ sealed class NotificationEvent extends Equatable {
 /// Loads the first page, opens the per-user SSE stream and refreshes the unread
 /// count. Idempotent: re-dispatching only refreshes (keeps the live stream).
 final class NotificationStarted extends NotificationEvent {
-  final String jwt;
-
-  const NotificationStarted(this.jwt);
-
-  @override
-  List<Object?> get props => [jwt];
+  const NotificationStarted();
 }
 
 final class NotificationRefreshRequested extends NotificationEvent {
