@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
 
 /// Minimal animated splash: a lime logo tile + wordmark fade/scale onto the ink
 /// background (matching the native splash, so the hand-off is seamless). After a
@@ -30,9 +31,13 @@ class _SplashPageState extends State<SplashPage>
   }
 
   Future<void> _scheduleNext() async {
+    final authBloc = context.read<AuthBloc>();
     await Future<void>.delayed(const Duration(milliseconds: 1700));
+    if (authBloc.state is AuthRestoring) {
+      await authBloc.stream.firstWhere((state) => state is! AuthRestoring);
+    }
     if (!mounted) return;
-    final authed = context.read<AuthBloc>().isAuthenticated;
+    final authed = authBloc.isAuthenticated;
     context.go(authed ? RouteConstants.dashboard : RouteConstants.onboarding);
   }
 

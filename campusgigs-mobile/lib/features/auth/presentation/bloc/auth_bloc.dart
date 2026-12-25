@@ -4,8 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/session_tokens.dart';
 import '../../../../core/router/app_router.dart' as app_router;
+import '../../application/usecases/get_saved_user_usecase.dart';
 import '../../application/usecases/login_usecase.dart';
+import '../../application/usecases/refresh_user_usecase.dart';
 import '../../application/usecases/register_usecase.dart';
+import '../../domain/entities/user_entity.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
@@ -13,14 +16,19 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     implements app_router.AuthBloc {
   final LoginUseCase loginUseCase;
   final RegisterUseCase registerUseCase;
+  final GetSavedUserUseCase getSavedUserUseCase;
+  final RefreshUserUseCase refreshUserUseCase;
   final SessionTokens tokens;
   late final StreamSubscription<void> _expiredSubscription;
 
   AuthBloc({
     required this.loginUseCase,
     required this.registerUseCase,
+    required this.getSavedUserUseCase,
+    required this.refreshUserUseCase,
     required this.tokens,
-  }) : super(const AuthUnauthenticated()) {
+  }) : super(const AuthRestoring()) {
+    on<AuthRestoreRequested>(_onRestoreRequested);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
@@ -37,21 +45,40 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     return currentState is AuthAuthenticated && currentState.user.isAdmin;
   }
 
+  Future<void> _onRestoreRequested(
+    AuthRestoreRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    UserEntity? savedUser;
+    try {
+      savedUser = await getSavedUserUseCase();
+    } on Object {
+      // Unreadable storage must not lock the user out. They can sign in again.
+      savedUser = null;
+    }
+    if (savedUser == null) {
+      emit(const AuthUnauthenticated());
+      return;
+    }
+
+    emit(AuthAuthenticated(savedUser));
+    final result = await refreshUserUseCase();
+    result.fold((_) {}, (user) {
+      if (isAuthenticated) {
+        emit(AuthAuthenticated(user));
+      }
+    });
+  }
+
   Future<void> _onLoginRequested(
     AuthLoginRequested event,
     Emitter<AuthState> emit,
   ) async {
     emit(const AuthLoading());
     final result = await loginUseCase(event.params);
-    await result.fold(
-      (failure) async => emit(AuthFailure(failure)),
-      (session) async {
-        await tokens.save(
-          accessToken: session.accessToken,
-          refreshToken: session.refreshToken,
-        );
-        emit(AuthAuthenticated(session.user));
-      },
+    result.fold(
+      (failure) => emit(AuthFailure(failure)),
+      (session) => emit(AuthAuthenticated(session.user)),
     );
   }
 
@@ -61,15 +88,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
   ) async {
     emit(const AuthLoading());
     final result = await registerUseCase(event.params);
-    await result.fold(
-      (failure) async => emit(AuthFailure(failure)),
-      (session) async {
-        await tokens.save(
-          accessToken: session.accessToken,
-          refreshToken: session.refreshToken,
-        );
-        emit(AuthAuthenticated(session.user));
-      },
+    result.fold(
+      (failure) => emit(AuthFailure(failure)),
+      (session) => emit(AuthAuthenticated(session.user)),
     );
   }
 

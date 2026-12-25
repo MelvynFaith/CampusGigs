@@ -1,5 +1,8 @@
+import 'package:campusgigs_mobile/core/error/failures.dart';
 import 'package:campusgigs_mobile/core/network/session_tokens.dart';
+import 'package:campusgigs_mobile/features/auth/application/usecases/get_saved_user_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/login_usecase.dart';
+import 'package:campusgigs_mobile/features/auth/application/usecases/refresh_user_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/register_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/domain/entities/user_entity.dart';
 import 'package:campusgigs_mobile/features/auth/domain/repositories/auth_repository.dart';
@@ -39,6 +42,8 @@ void main() {
       bloc = AuthBloc(
         loginUseCase: LoginUseCase(repository),
         registerUseCase: RegisterUseCase(repository),
+        getSavedUserUseCase: GetSavedUserUseCase(repository),
+        refreshUserUseCase: RefreshUserUseCase(repository),
         tokens: tokens,
       );
     });
@@ -75,8 +80,30 @@ void main() {
 
       expect(bloc.isAuthenticated, isTrue);
       expect(bloc.isAdmin, isTrue);
-      expect(await tokens.accessToken(), 'access');
-      expect(await tokens.refreshToken(), 'refresh');
+    });
+
+    test('restore_whenOffline_keepsTheSavedUserSignedIn', () async {
+      when(() => repository.getSavedUser())
+          .thenAnswer((_) async => session.user);
+      when(() => repository.refreshUser())
+          .thenAnswer((_) async => left(const NetworkFailure('offline')));
+
+      bloc.add(const AuthRestoreRequested());
+      await pumpEventQueue();
+
+      expect(bloc.state, AuthAuthenticated(session.user));
+    });
+
+    test('restore_whenNothingSavedOrStorageBroken_asksToSignIn', () async {
+      when(() => repository.getSavedUser()).thenAnswer((_) async => null);
+      bloc.add(const AuthRestoreRequested());
+      await pumpEventQueue();
+      expect(bloc.state, const AuthUnauthenticated());
+
+      when(() => repository.getSavedUser()).thenThrow(Exception('broken'));
+      bloc.add(const AuthRestoreRequested());
+      await pumpEventQueue();
+      expect(bloc.state, const AuthUnauthenticated());
     });
 
     test('expiredSession_signsTheUserOut', () async {

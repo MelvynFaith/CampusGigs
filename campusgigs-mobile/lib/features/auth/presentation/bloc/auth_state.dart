@@ -10,6 +10,11 @@ sealed class AuthState extends Equatable {
   List<Object> get props => [];
 }
 
+/// The app just started and is checking for a saved session.
+final class AuthRestoring extends AuthState {
+  const AuthRestoring();
+}
+
 final class AuthUnauthenticated extends AuthState {
   const AuthUnauthenticated();
 }

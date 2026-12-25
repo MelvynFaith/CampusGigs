@@ -1,4 +1,6 @@
 import 'package:campusgigs_mobile/core/error/failures.dart';
+import 'package:campusgigs_mobile/core/network/session_tokens.dart';
+import 'package:campusgigs_mobile/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:campusgigs_mobile/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:campusgigs_mobile/features/auth/data/models/user_model.dart';
 import 'package:campusgigs_mobile/features/auth/data/repositories/auth_repository_impl.dart';
@@ -8,17 +10,26 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../core/network/fakes.dart';
+
 final class _MockAuthRemoteDataSource extends Mock
     implements AuthRemoteDataSource {}
 
 void main() {
   group('AuthRepositoryImpl', () {
     late _MockAuthRemoteDataSource remoteDataSource;
+    late AuthLocalDataSource localDataSource;
     late AuthRepositoryImpl repository;
 
     setUp(() {
       remoteDataSource = _MockAuthRemoteDataSource();
-      repository = AuthRepositoryImpl(remoteDataSource);
+      localDataSource = AuthLocalDataSourceImpl(
+        SessionTokens(storage: FakeSecureStorage()),
+      );
+      repository = AuthRepositoryImpl(
+        remoteDataSource: remoteDataSource,
+        localDataSource: localDataSource,
+      );
     });
 
     test('login_whenRemoteSucceeds_thenReturnsSession', () async {
@@ -47,6 +58,8 @@ void main() {
       );
 
       expect(result, right<Failure, AuthSession>(session));
+      // What the next app start will find.
+      expect(await repository.getSavedUser(), session.user);
     });
 
     test('login_whenDioExceptionHasFailure_thenReturnsMappedFailure', () async {
