@@ -335,4 +335,15 @@ class DisputeServiceTest {
         dispute.setStatus(status);
         return dispute;
     }
+
+    @Test
+    void submitEvidence_whenDeadlinePassed_thenThrowsException() {
+        Dispute dispute = dispute(DisputeStatus.EVIDENCE_COLLECTION);
+        dispute.setEvidenceDeadline(Instant.now().minusSeconds(1));
+        when(disputeRepository.findById(dispute.getId())).thenReturn(Optional.of(dispute));
+
+        assertThatThrownBy(() -> disputeService.submitEvidence(
+                dispute.getId(), "Too late", List.of()))
+                .isInstanceOf(InvalidStateTransitionException.class);
+    }
 }
