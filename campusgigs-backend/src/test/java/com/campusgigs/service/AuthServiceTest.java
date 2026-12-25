@@ -136,6 +136,7 @@ class AuthServiceTest {
         stored.setToken("refresh");
         stored.setExpiresAt(Instant.now().plusSeconds(60));
         User user = user(userId);
+        when(tokenProvider.validateToken("refresh")).thenReturn(true);
         when(refreshTokenRepository.findByToken("refresh")).thenReturn(Optional.of(stored));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(tokenProvider.generateAccessToken(user)).thenReturn("new-access");

@@ -15,6 +15,7 @@ import com.campusgigs.repository.RefreshTokenRepository;
 import com.campusgigs.repository.UserRepository;
 import com.campusgigs.repository.WalletRepository;
 import com.campusgigs.security.JwtTokenProvider;
+import io.jsonwebtoken.JwtException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -101,8 +102,9 @@ public class AuthService {
     public TokenResponse refreshToken(String refreshToken) {
         RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
-        tokenProvider.validateToken(refreshToken);
-        if (storedToken.isRevoked() || storedToken.isExpired()) {
+        if (storedToken.isRevoked()
+                || storedToken.isExpired()
+                || !isValid(refreshToken)) {
             throw new UnauthorizedException("Refresh token expired or revoked");
         }
 
@@ -120,6 +122,14 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
         storedToken.setRevoked(true);
         refreshTokenRepository.save(storedToken);
+    }
+
+    private boolean isValid(String token) {
+        try {
+            return tokenProvider.validateToken(token);
+        } catch (JwtException exception) {
+            return false;
+        }
     }
 
     private TokenResponse issueTokenPair(User user) {

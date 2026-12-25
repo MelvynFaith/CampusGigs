@@ -17,9 +17,9 @@ import com.campusgigs.dto.request.DisputeRequest;
 import com.campusgigs.dto.request.DisputeResolutionRequest;
 import com.campusgigs.dto.response.DisputeResponse;
 import com.campusgigs.dto.response.EvidenceResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.DisputeEvidenceAttachmentRepository;
 import com.campusgigs.repository.DisputeEvidenceRepository;
@@ -281,7 +281,7 @@ class DisputeServiceTest {
         when(disputeRepository.findByIdForUpdate(dispute.getId())).thenReturn(Optional.of(dispute));
 
         assertThatThrownBy(() -> disputeService.withdrawDispute(dispute.getId()))
-                .isInstanceOf(UnauthorizedException.class);
+                .isInstanceOf(ForbiddenException.class);
     }
 
     private void emptyResponseLookups() {

@@ -9,9 +9,9 @@ import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.MilestoneRequest;
 import com.campusgigs.dto.request.TaskRequest;
 import com.campusgigs.dto.response.TaskResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
@@ -139,7 +139,7 @@ public class TaskService {
         Task task = taskRepository.findByIdForUpdate(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         if (!task.getClient().getId().equals(authProxy.currentUserId())) {
-            throw new UnauthorizedException("Task ownership required");
+            throw new ForbiddenException("Task ownership required");
         }
         if (task.getStatus() != TaskStatus.OPEN) {
             throw new InvalidStateTransitionException(

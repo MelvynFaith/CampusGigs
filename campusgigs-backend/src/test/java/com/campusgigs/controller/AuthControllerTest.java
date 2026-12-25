@@ -1,6 +1,7 @@
 package com.campusgigs.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -86,6 +87,42 @@ class AuthControllerTest extends ControllerIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user_roles WHERE user_id = ?", Integer.class, systemId))
                 .isZero();
+    }
+
+    @Test
+    void refreshAndLogout_whenAccessTokenGone_workWithRefreshTokenAlone() throws Exception {
+        String body = "{\"refreshToken\": \"%s\"}";
+        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted(loginTokens(CLIENT_EMAIL).refreshToken())))
+                .andExpect(status().isOk())
+                .andReturn();
+        String next = body.formatted(
+                read(refreshed).path("data").path("refreshToken").asText());
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON).content(next))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON).content(next))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anyEndpoint_whenTokenMissingOrInvalid_returnsUnauthorizedJson() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer broken"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminEndpoint_whenClientRequests_returnsForbiddenJson() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/overview")
+                .header("Authorization", bearer(loginAs(CLIENT_EMAIL))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
     }
 
     @Test
