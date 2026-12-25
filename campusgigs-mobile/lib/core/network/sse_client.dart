@@ -30,7 +30,7 @@ final class SseEvent {
 /// Listens to one server-sent event stream and reopens it when it closes, which
 /// the server does every few minutes. Runs on the app's [Dio], so an expired
 /// token is refreshed like for any other request.
-final class SseClient {
+class SseClient {
   /// Longer than the server keeps a stream open, so silence means it is dead.
   static const Duration _silenceLimit = Duration(seconds: 200);
 

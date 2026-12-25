@@ -80,11 +80,17 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
       before: oldest.createdAt,
       size: pageSize,
     );
+    // Live messages may have arrived while waiting, so continue from the
+    // latest state.
+    final latest = state;
+    if (latest is! ChatLoaded) {
+      return;
+    }
     result.fold(
       (failure) =>
-          emit(current.copyWith(isLoadingMore: false, actionError: failure)),
-      (older) => emit(current.copyWith(
-        messages: [..._ascending(older), ...current.messages],
+          emit(latest.copyWith(isLoadingMore: false, actionError: failure)),
+      (older) => emit(latest.copyWith(
+        messages: _mergeAppend(latest.messages, _ascending(older)),
         hasMore: older.length >= pageSize,
         isLoadingMore: false,
       )),
@@ -106,11 +112,15 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
       body: event.body,
       files: event.files,
     ));
+    final latest = state;
+    if (latest is! ChatLoaded) {
+      return;
+    }
     result.fold(
       (failure) =>
-          emit(current.copyWith(isSending: false, actionError: failure)),
-      (message) => emit(current.copyWith(
-        messages: _mergeAppend(current.messages, [message]),
+          emit(latest.copyWith(isSending: false, actionError: failure)),
+      (message) => emit(latest.copyWith(
+        messages: _mergeAppend(latest.messages, [message]),
         isSending: false,
       )),
     );
