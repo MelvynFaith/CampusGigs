@@ -107,7 +107,7 @@ public class TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         List<?> bids = invokeFutureBidService(taskId, rankingStrategy);
-        return new TaskDetailResponse(TaskResponse.from(task, bids.size()), bids);
+        return new TaskDetailResponse(TaskResponse.from(task, bidRepository.countByTaskId(taskId)), bids);
     }
 
     @Transactional

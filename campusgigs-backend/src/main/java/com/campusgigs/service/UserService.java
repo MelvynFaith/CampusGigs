@@ -68,7 +68,10 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserResponse getUser(UUID userId) {
-        return UserResponse.from(findUser(userId));
+        User user = findUser(userId);
+        return userId.equals(authProxy.currentUserId()) || authProxy.isAdmin()
+                ? UserResponse.from(user)
+                : UserResponse.publicProfile(user);
     }
 
     @Transactional(readOnly = true)

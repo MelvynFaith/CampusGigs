@@ -23,11 +23,21 @@ public record UserResponse(
         Set<RoleName> roles,
         Instant createdAt) {
 
+    /** What the user sees about themselves. Includes the email. */
     public static UserResponse from(User user) {
+        return build(user, user.getEmail());
+    }
+
+    /** What everyone else sees. */
+    public static UserResponse publicProfile(User user) {
+        return build(user, null);
+    }
+
+    private static UserResponse build(User user, String email) {
         return new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getEmail(),
+                email,
                 user.getFullName(),
                 user.getBio(),
                 user.getProfilePictureUrl(),

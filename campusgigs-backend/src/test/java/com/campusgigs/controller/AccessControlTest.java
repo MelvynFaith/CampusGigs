@@ -61,4 +61,38 @@ class AccessControlTest extends ControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/notifications/stream").param("token", "bad"))
                 .andExpect(status().is4xxClientError());
     }
+
+    @Test
+    void bids_areVisibleToOwnerAndBidderOnly() throws Exception {
+        String client = loginAs(CLIENT_EMAIL);
+        UUID taskId = createTask(client);
+        submitBid(loginAs(FREELANCER_EMAIL), taskId);
+
+        assertThat(visibleBids(taskId, client)).isEqualTo(1);
+        assertThat(visibleBids(taskId, loginAs(FREELANCER_EMAIL))).isEqualTo(1);
+        assertThat(visibleBids(taskId, loginAs(OTHER_FREELANCER_EMAIL))).isZero();
+        assertThat(visibleBids(taskId, loginAs(OTHER_CLIENT_EMAIL))).isZero();
+    }
+
+    @Test
+    void email_isHiddenFromOtherUsersButNotAdmins() throws Exception {
+        mockMvc.perform(get("/api/v1/users/{id}", CLIENT_ID)
+                .header("Authorization", bearer(loginAs(FREELANCER_EMAIL))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").isEmpty());
+        mockMvc.perform(get("/api/v1/users/{id}", CLIENT_ID)
+                .header("Authorization", bearer(loginAs(ADMIN_EMAIL))))
+                .andExpect(jsonPath("$.data.email").value(CLIENT_EMAIL));
+    }
+
+    /** Checks both places that return bids agree, and that the count stays public. */
+    private int visibleBids(UUID taskId, String token) throws Exception {
+        JsonNode detail = read(mockMvc.perform(get("/api/v1/tasks/{id}", taskId)
+                .header("Authorization", bearer(token))).andReturn()).path("data");
+        JsonNode list = read(mockMvc.perform(get("/api/v1/tasks/{id}/bids", taskId)
+                .header("Authorization", bearer(token))).andReturn()).path("data");
+        assertThat(detail.path("task").path("bidCount").asInt()).isEqualTo(1);
+        assertThat(detail.path("bids").size()).isEqualTo(list.size());
+        return list.size();
+    }
 }
