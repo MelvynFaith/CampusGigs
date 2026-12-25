@@ -5,19 +5,15 @@ import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.service.DisputeService;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class DisputeSweeper {
 
     private static final Logger log = LoggerFactory.getLogger(DisputeSweeper.class);
-    private static final UUID SYSTEM_ADMIN_UUID =
-            UUID.fromString("00000000-0000-0000-0000-000000000000");
     private static final long AUTO_DISPUTE_SECONDS = 48L * 3600L;
 
     private final ContractRepository contractRepository;
@@ -30,8 +26,9 @@ public class DisputeSweeper {
         this.disputeService = disputeService;
     }
 
+    // Not transactional on purpose: each dispute commits on its own, so one bad
+    // contract cannot undo the rest.
     @Scheduled(cron = "0 0 * * * *")
-    @Transactional
     public void sweepOverdueContracts() {
         Instant cutoff = Instant.now().minusSeconds(AUTO_DISPUTE_SECONDS);
         List<Contract> overdueContracts =
@@ -43,7 +40,7 @@ public class DisputeSweeper {
             try {
                 disputeService.raiseDispute(
                         contract.getId(),
-                        SYSTEM_ADMIN_UUID,
+                        DisputeService.SYSTEM_ADMIN_UUID,
                         "Auto-raised: deadline exceeded by 48 hours. Contract deadline was: "
                                 + contract.getDeadline());
                 log.info(
@@ -53,7 +50,8 @@ public class DisputeSweeper {
                 log.error(
                         "DisputeSweeper: failed to auto-dispute contract {}: {}",
                         contract.getId(),
-                        exception.getMessage());
+                        exception.getMessage(),
+                        exception);
             }
         }
     }
