@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/network/auth_interceptor.dart';
+import '../../../../core/network/session_tokens.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -81,7 +81,7 @@ final class _TaskDetailViewState extends State<_TaskDetailView> {
 
   Future<void> _connectSse() async {
     final token = await GetIt.I<FlutterSecureStorage>().read(
-      key: AuthInterceptor.accessTokenKey,
+      key: SessionTokens.accessTokenKey,
     );
     if (!mounted || token == null || token.isEmpty) {
       return;

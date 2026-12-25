@@ -1,56 +1,37 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../constants/api_constants.dart';
-import '../constants/route_constants.dart';
+import 'session_tokens.dart';
 
-final class AuthNavigationEvent {
-  final String route;
-
-  const AuthNavigationEvent(this.route);
-}
-
+/// Adds the access token to requests. When it has expired, gets a new one and
+/// sends the request once more.
 final class AuthInterceptor extends Interceptor {
-  static const String accessTokenKey = 'access_token';
-  static const String refreshTokenKey = 'refresh_token';
-  static Completer<void>? _refreshCompleter;
+  static const String _authorization = 'Authorization';
+  static const Set<String> _publicPaths = {
+    ApiConstants.login,
+    ApiConstants.register,
+    ApiConstants.refresh,
+    ApiConstants.logout,
+  };
 
-  static final StreamController<AuthNavigationEvent> _navigationController =
-      StreamController<AuthNavigationEvent>.broadcast();
+  final SessionTokens tokens;
 
-  final FlutterSecureStorage secureStorage;
-  final Dio refreshDio;
+  /// Sends the retry. Has no interceptors, so it cannot loop.
+  final Dio retryDio;
 
-  AuthInterceptor({
-    FlutterSecureStorage? secureStorage,
-    Dio? refreshDio,
-  })  : secureStorage = secureStorage ?? const FlutterSecureStorage(),
-        refreshDio = refreshDio ??
-            Dio(
-              BaseOptions(
-                baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 15),
-              ),
-            );
-
-  static Stream<AuthNavigationEvent> get navigationEvents {
-    return _navigationController.stream;
-  }
+  AuthInterceptor({required this.tokens, Dio? retryDio})
+      : retryDio = retryDio ?? Dio();
 
   @override
   Future<void> onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final isAuthEndpoint = options.path == ApiConstants.login ||
-        options.path == ApiConstants.register;
-    if (!isAuthEndpoint) {
-      final token = await secureStorage.read(key: accessTokenKey);
-      if (token != null && token.isNotEmpty) {
-        options.headers['Authorization'] = 'Bearer $token';
+    if (!_publicPaths.contains(options.path) &&
+        !options.headers.containsKey(_authorization)) {
+      final token = await tokens.accessToken();
+      if (token != null) {
+        options.headers[_authorization] = 'Bearer $token';
       }
     }
     handler.next(options);
@@ -61,121 +42,46 @@ final class AuthInterceptor extends Interceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
+    final request = err.requestOptions;
+    // A 401 from login means a wrong password, not an expired session.
     if (err.response?.statusCode != 401 ||
-        _isRefreshRequest(err.requestOptions)) {
+        _publicPaths.contains(request.path)) {
       handler.next(err);
       return;
     }
 
+    final String token;
     try {
-      await _refreshToken();
-      final response = await _retry(err.requestOptions);
-      handler.resolve(response);
+      token = await tokens.refresh(rejectedToken: _bearer(request));
+    } on DioException catch (refreshError) {
+      // Offline: keep the session and report the network problem.
+      handler.next(refreshError);
+      return;
     } on Object {
-      await _clearTokens();
-      _navigationController
-          .add(const AuthNavigationEvent(RouteConstants.login));
       handler.next(err);
-    }
-  }
-
-  bool _isRefreshRequest(RequestOptions options) {
-    return options.path == ApiConstants.refresh;
-  }
-
-  Future<void> _refreshToken() async {
-    if (_refreshCompleter != null) {
-      await _refreshCompleter!.future;
       return;
     }
 
-    _refreshCompleter = Completer<void>();
     try {
-      final refreshToken = await secureStorage.read(key: refreshTokenKey);
-      if (refreshToken == null || refreshToken.isEmpty) {
-        throw DioException(
-          requestOptions: RequestOptions(path: ApiConstants.refresh),
-          type: DioExceptionType.unknown,
-        );
-      }
-
-      final response = await refreshDio.post<Map<String, dynamic>>(
-        ApiConstants.refresh,
-        data: {'refreshToken': refreshToken},
-      );
-      final tokens = _extractTokens(response.data);
-
-      await secureStorage.write(
-        key: accessTokenKey,
-        value: tokens.accessToken,
-      );
-      await secureStorage.write(
-        key: refreshTokenKey,
-        value: tokens.refreshToken,
-      );
-
-      _refreshCompleter!.complete();
-    } on Object catch (error) {
-      _refreshCompleter!.completeError(error);
-      _refreshCompleter!.future.ignore();
-      rethrow;
-    } finally {
-      _refreshCompleter = null;
+      handler.resolve(await _retry(request, token));
+    } on DioException catch (retryError) {
+      handler.next(retryError);
     }
   }
 
-  Future<Response<dynamic>> _retry(RequestOptions requestOptions) async {
-    final token = await secureStorage.read(key: accessTokenKey);
-    final options = Options(
-      method: requestOptions.method,
-      headers: Map<String, dynamic>.from(requestOptions.headers)
-        ..['Authorization'] = 'Bearer $token',
-      responseType: requestOptions.responseType,
-      contentType: requestOptions.contentType,
-      followRedirects: requestOptions.followRedirects,
-      receiveDataWhenStatusError: requestOptions.receiveDataWhenStatusError,
-      extra: requestOptions.extra,
-    );
-
-    return refreshDio.request<dynamic>(
-      requestOptions.path,
-      data: requestOptions.data,
-      queryParameters: requestOptions.queryParameters,
-      options: options,
-      cancelToken: requestOptions.cancelToken,
-      onReceiveProgress: requestOptions.onReceiveProgress,
-      onSendProgress: requestOptions.onSendProgress,
+  Future<Response<dynamic>> _retry(RequestOptions request, String token) {
+    final data = request.data;
+    return retryDio.fetch<dynamic>(
+      request.copyWith(
+        // An upload can be read only once.
+        data: data is FormData ? data.clone() : data,
+        headers: {...request.headers, _authorization: 'Bearer $token'},
+      ),
     );
   }
 
-  Future<void> _clearTokens() async {
-    await secureStorage.delete(key: accessTokenKey);
-    await secureStorage.delete(key: refreshTokenKey);
+  String? _bearer(RequestOptions request) {
+    final header = request.headers[_authorization];
+    return header is String ? header.replaceFirst('Bearer ', '') : null;
   }
-
-  _TokenPair _extractTokens(Map<String, dynamic>? payload) {
-    final data = payload?['data'];
-    final tokenContainer = data is Map<String, dynamic> ? data : payload;
-    final accessToken = tokenContainer?['accessToken'];
-    final refreshToken = tokenContainer?['refreshToken'];
-
-    if (accessToken is! String ||
-        accessToken.isEmpty ||
-        refreshToken is! String ||
-        refreshToken.isEmpty) {
-      throw DioException(
-        requestOptions: RequestOptions(path: ApiConstants.refresh),
-        type: DioExceptionType.badResponse,
-      );
-    }
-
-    return _TokenPair(accessToken, refreshToken);
-  }
-}
-
-final class _TokenPair {
-  final String accessToken;
-  final String refreshToken;
-
-  const _TokenPair(this.accessToken, this.refreshToken);
 }
