@@ -1,6 +1,7 @@
 package com.campusgigs.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.math.BigDecimal;
@@ -15,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.springframework.http.MediaType;
 
 class EscrowConcurrencyTest extends ControllerIntegrationTest {
 
@@ -62,5 +64,22 @@ class EscrowConcurrencyTest extends ControllerIntegrationTest {
             }
             return results;
         }
+    }
+
+    @Test
+    @Timeout(60)
+    void topUp_whenManyRunAtOnce_countsEveryOne() throws Exception {
+        String client = loginAs(CLIENT_EMAIL);
+        BigDecimal before = balance(CLIENT_ID);
+
+        List<Integer> statuses = inParallel(8, () -> mockMvc.perform(
+                        post("/api/v1/wallets/me/topup")
+                                .header("Authorization", bearer(client))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"amount\": 10}"))
+                .andReturn().getResponse().getStatus());
+
+        assertThat(statuses).containsOnly(200);
+        assertThat(balance(CLIENT_ID).subtract(before)).isEqualByComparingTo("80");
     }
 }
