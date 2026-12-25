@@ -18,6 +18,7 @@ import com.campusgigs.dto.response.ReviewResponse;
 import com.campusgigs.dto.response.TaskResponse;
 import com.campusgigs.dto.response.UserResponse;
 import com.campusgigs.exception.ResourceNotFoundException;
+import com.campusgigs.repository.BidRepository;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
@@ -48,6 +49,9 @@ class UserServiceTest {
 
     @Mock
     private TaskRepository taskRepository;
+
+    @Mock
+    private BidRepository bidRepository;
 
     @Mock
     private ContractRepository contractRepository;

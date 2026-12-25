@@ -29,7 +29,7 @@ public record TaskResponse(
         Instant updatedAt,
         long bidCount) {
 
-    public static TaskResponse from(Task task) {
+    public static TaskResponse from(Task task, long bidCount) {
         return new TaskResponse(
                 task.getId(),
                 task.getTitle(),
@@ -48,28 +48,6 @@ public record TaskResponse(
                 task.getAttachmentUrls(),
                 task.getCreatedAt(),
                 task.getUpdatedAt(),
-                0);
-    }
-
-    public static TaskResponse fromWithBidCount(Task task, long bidCount) {
-    return new TaskResponse(
-            task.getId(),
-            task.getTitle(),
-            task.getDescription(),
-            task.getCategory(),
-            task.getSkillTags(),
-            task.getBudgetMin(),
-            task.getBudgetMax(),
-            task.getDeadline(),
-            task.getMaxRevisions(),
-            task.isMilestoneBased(),
-            task.getStatus(),
-            task.getRankingStrategy(),
-            task.getClient().getId(),
-            task.getMilestoneTemplates(),
-            task.getAttachmentUrls(),
-            task.getCreatedAt(),
-            task.getUpdatedAt(),
-            bidCount);
+                bidCount);
     }
 }
