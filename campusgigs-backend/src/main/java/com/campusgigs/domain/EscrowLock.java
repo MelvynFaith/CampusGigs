@@ -45,7 +45,7 @@ public class EscrowLock {
     private BigDecimal releasedAmount = ZERO;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, columnDefinition = "escrow_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "text")
     private EscrowStatus status = EscrowStatus.LOCKED;
 
     @CreationTimestamp

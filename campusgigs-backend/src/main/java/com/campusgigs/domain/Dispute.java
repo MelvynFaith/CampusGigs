@@ -37,7 +37,7 @@ public class Dispute {
     private String reason;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, columnDefinition = "dispute_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "text")
     private DisputeStatus status = DisputeStatus.RAISED;
 
     @Column(name = "admin_notes", columnDefinition = "text")
