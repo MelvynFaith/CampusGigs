@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -19,8 +19,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
     void getContract_whenParticipantRequests_returnsContract() throws Exception {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
-        UUID contractId = createContract(clientToken, freelancerToken).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                createContract(clientToken, freelancerToken).path("id").asString());
 
         mockMvc.perform(get("/api/v1/contracts/{contractId}", contractId)
                 .header("Authorization", bearer(clientToken)))
@@ -43,8 +43,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
             throws Exception {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
-        UUID contractId = createContract(clientToken, freelancerToken).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                createContract(clientToken, freelancerToken).path("id").asString());
 
         mockMvc.perform(multipart(
                 HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
@@ -58,8 +58,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
     void markDelivered_whenClientCalls_returnsForbidden() throws Exception {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
-        UUID contractId = createContract(clientToken, freelancerToken).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                createContract(clientToken, freelancerToken).path("id").asString());
 
         mockMvc.perform(multipart(
                 HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
@@ -84,8 +84,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
     void acceptDelivery_whenInProgress_returnsBadRequest() throws Exception {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
-        UUID contractId = createContract(clientToken, freelancerToken).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                createContract(clientToken, freelancerToken).path("id").asString());
 
         mockMvc.perform(put("/api/v1/contracts/{contractId}/accept", contractId)
                 .header("Authorization", bearer(clientToken)))
@@ -134,10 +134,10 @@ class ContractControllerTest extends ControllerIntegrationTest {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
         JsonNode contract = createMilestoneContract(clientToken, freelancerToken);
-        UUID contractId = contract.path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
-        UUID milestoneId = contract.path("milestones").get(0).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                contract.path("id").asString());
+        UUID milestoneId = UUID.fromString(
+                contract.path("milestones").get(0).path("id").asString());
         mockMvc.perform(multipart(
                 HttpMethod.PUT, "/api/v1/contracts/{contractId}/deliver", contractId)
                 .header("Authorization", bearer(freelancerToken)))
@@ -156,8 +156,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
         JsonNode contract = createMilestoneContract(clientToken, freelancerToken);
-        UUID contractId = contract.path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                contract.path("id").asString());
 
         mockMvc.perform(put(
                 "/api/v1/contracts/{contractId}/milestones/{milestoneId}/accept",

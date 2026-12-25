@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +26,7 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
     void createTwoMilestoneContract() throws Exception {
         client = loginAs(CLIENT_EMAIL);
         freelancer = loginAs(FREELANCER_EMAIL);
-        contractId = createMilestoneContract(client, freelancer).path("id").asText();
+        contractId = createMilestoneContract(client, freelancer).path("id").asString();
         UUID id = UUID.fromString(contractId);
         jdbcTemplate.update("UPDATE milestones SET percentage = 50 WHERE contract_id = ?", id);
         jdbcTemplate.update(
@@ -42,7 +42,7 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\": \"Use the new logo\"}"));
 
-        assertThat(contract.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(contract.path("status").asString()).isEqualTo("IN_PROGRESS");
         assertThat(milestoneStatus(1)).isEqualTo("REVISION_REQUESTED");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT body FROM notifications WHERE recipient_id = ? "
@@ -56,8 +56,8 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
         deliver();
         deliver();
 
-        assertThat(act(put(url("/accept"))).path("status").asText()).isEqualTo("PENDING_REVIEW");
-        assertThat(act(put(url("/accept"))).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(act(put(url("/accept"))).path("status").asString()).isEqualTo("PENDING_REVIEW");
+        assertThat(act(put(url("/accept"))).path("status").asString()).isEqualTo("COMPLETED");
 
         assertThat(freelancerBalance().subtract(before)).isEqualByComparingTo("100000");
     }
@@ -72,7 +72,7 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         deliver();
-        String disputeId = act(raise).path("id").asText();
+        String disputeId = act(raise).path("id").asString();
         assertThat(contractStatus()).isEqualTo("DISPUTED");
 
         act(put("/api/v1/disputes/" + disputeId + "/withdraw"));
