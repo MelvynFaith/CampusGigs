@@ -2,7 +2,6 @@ package com.campusgigs.domain;
 
 import com.campusgigs.domain.enums.RankingStrategy;
 import com.campusgigs.domain.enums.TaskStatus;
-import io.hypersistence.utils.hibernate.type.array.ListArrayType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -23,7 +22,6 @@ import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.Type;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
@@ -53,7 +51,7 @@ public class Task {
     @Column(name = "category", nullable = false, length = 100)
     private String category;
 
-    @Type(ListArrayType.class)
+    @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "skill_tags", columnDefinition = "_text")
     private List<String> skillTags = new ArrayList<>();
 
@@ -76,7 +74,7 @@ public class Task {
     @Column(name = "milestone_templates", columnDefinition = "jsonb")
     private List<MilestoneTemplateData> milestoneTemplates = new ArrayList<>();
 
-    @Type(ListArrayType.class)
+    @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "attachment_urls", columnDefinition = "_text")
     private List<String> attachmentUrls = new ArrayList<>();
 

@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -24,7 +24,7 @@ class AccessControlTest extends ControllerIntegrationTest {
     @Test
     void getContractByTask_whenOutsider_isDenied() throws Exception {
         JsonNode contract = createContract(loginAs(CLIENT_EMAIL), loginAs(FREELANCER_EMAIL));
-        String url = "/api/v1/tasks/" + contract.path("taskId").asText() + "/contract";
+        String url = "/api/v1/tasks/" + contract.path("taskId").asString() + "/contract";
 
         mockMvc.perform(get(url)
                 .header("Authorization", bearer(loginAs(OTHER_FREELANCER_EMAIL))))
@@ -39,13 +39,13 @@ class AccessControlTest extends ControllerIntegrationTest {
         String client = loginAs(CLIENT_EMAIL);
         String freelancer = loginAs(FREELANCER_EMAIL);
         JsonNode contract = createContract(client, freelancer);
-        String stream = "/api/v1/tasks/" + contract.path("taskId").asText() + "/stream";
+        String stream = "/api/v1/tasks/" + contract.path("taskId").asString() + "/stream";
         MvcResult outsider = mockMvc.perform(get(stream)
                 .param("token", loginAs(OTHER_CLIENT_EMAIL))).andReturn();
         MvcResult participant = mockMvc.perform(get(stream)
                 .param("token", freelancer)).andReturn();
 
-        mockMvc.perform(multipart("/api/v1/contracts/{id}/messages", contract.path("id").asText())
+        mockMvc.perform(multipart("/api/v1/contracts/{id}/messages", contract.path("id").asString())
                 .param("body", "private-message")
                 .header("Authorization", bearer(client)))
                 .andExpect(status().is2xxSuccessful());

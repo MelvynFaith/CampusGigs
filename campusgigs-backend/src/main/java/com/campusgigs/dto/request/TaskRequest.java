@@ -23,7 +23,7 @@ public record TaskRequest(
         @NotNull @Future Instant deadline,
         @Min(0) int maxRevisions,
         boolean isMilestoneBased,
-        @Valid List<MilestoneRequest> milestones,
+        List<@Valid MilestoneRequest> milestones,
         List<String> attachmentUrls,
         RankingStrategy rankingStrategy) {
 }

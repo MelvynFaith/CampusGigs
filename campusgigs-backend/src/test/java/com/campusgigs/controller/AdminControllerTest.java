@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,13 +31,13 @@ class AdminControllerTest extends ControllerIntegrationTest {
         JsonNode contract = createContract(client, freelancer);
         assertThat(lockedBalance()).isEqualByComparingTo("100000");
 
-        mockMvc.perform(put("/api/v1/admin/tasks/{id}/remove", contract.path("taskId").asText())
+        mockMvc.perform(put("/api/v1/admin/tasks/{id}/remove", contract.path("taskId").asString())
                 .header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"));
 
         assertThat(lockedBalance()).isEqualByComparingTo("0");
-        assertThat(column("status", "contracts", contract.path("id").asText())).isEqualTo("REFUNDED");
+        assertThat(column("status", "contracts", contract.path("id").asString())).isEqualTo("REFUNDED");
     }
 
     @Test

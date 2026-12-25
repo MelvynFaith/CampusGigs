@@ -6,15 +6,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -98,7 +98,7 @@ class AuthControllerTest extends ControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String next = body.formatted(
-                read(refreshed).path("data").path("refreshToken").asText());
+                read(refreshed).path("data").path("refreshToken").asString());
 
         mockMvc.perform(post("/api/v1/auth/logout")
                 .contentType(MediaType.APPLICATION_JSON).content(next))
@@ -324,8 +324,8 @@ abstract class ControllerIntegrationTest {
                 .andReturn();
         JsonNode data = read(result).path("data");
         return new TokenPair(
-                data.path("accessToken").asText(),
-                data.path("refreshToken").asText());
+                data.path("accessToken").asString(),
+                data.path("refreshToken").asString());
     }
 
     String loginJson(String email) {
@@ -338,8 +338,8 @@ abstract class ControllerIntegrationTest {
     }
 
     UUID createTask(String clientToken) throws Exception {
-        return createTask(clientToken, false).path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
+        return UUID.fromString(
+                createTask(clientToken, false).path("id").asString());
     }
 
     JsonNode createTask(String clientToken, boolean milestoneBased) throws Exception {
@@ -369,8 +369,8 @@ abstract class ControllerIntegrationTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return read(result).path("data").path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
+        return UUID.fromString(
+                read(result).path("data").path("id").asString());
     }
 
     JsonNode createContract(String clientToken, String freelancerToken)
@@ -394,8 +394,8 @@ abstract class ControllerIntegrationTest {
 
     JsonNode createMilestoneContract(String clientToken, String freelancerToken)
             throws Exception {
-        UUID taskId = createTask(clientToken, true).path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
+        UUID taskId = UUID.fromString(
+                createTask(clientToken, true).path("id").asString());
         UUID bidId = submitBid(freelancerToken, taskId);
         MvcResult result = mockMvc.perform(
                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders
@@ -414,8 +414,8 @@ abstract class ControllerIntegrationTest {
 
     UUID createPendingReviewContract(String clientToken, String freelancerToken)
             throws Exception {
-        UUID contractId = createContract(clientToken, freelancerToken).path("id")
-                .traverse(objectMapper).readValueAs(UUID.class);
+        UUID contractId = UUID.fromString(
+                createContract(clientToken, freelancerToken).path("id").asString());
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .multipart(
                         org.springframework.http.HttpMethod.PUT,
@@ -452,8 +452,8 @@ abstract class ControllerIntegrationTest {
                                 """.formatted(contractId)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return read(result).path("data").path("id").traverse(objectMapper)
-                .readValueAs(UUID.class);
+        return UUID.fromString(
+                read(result).path("data").path("id").asString());
     }
 
     JsonNode read(MvcResult result) throws Exception {
