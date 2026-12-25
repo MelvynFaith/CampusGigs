@@ -1,0 +1,37 @@
+# Database only, for running the backend from your IDE:  docker compose up -d db
+# Everything (copy .env.example to .env first):          docker compose up --build
+services:
+  db:
+    image: postgres:18.4
+    environment:
+      POSTGRES_DB: campusgigs
+      POSTGRES_USER: campusgigs
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-campusgigs}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campusgigs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: campusgigs-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/campusgigs
+      DATABASE_USERNAME: campusgigs
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-campusgigs}
+      PORT: 8080
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:
