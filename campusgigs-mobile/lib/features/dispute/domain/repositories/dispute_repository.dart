@@ -6,6 +6,11 @@ import '../entities/dispute_entity.dart';
 
 abstract interface class DisputeRepository {
   Future<Either<Failure, DisputeEntity>> getDispute(String disputeId);
+
+  /// The newest dispute about a contract.
+  Future<Either<Failure, DisputeEntity>> getDisputeForContract(
+    String contractId,
+  );
   Future<Either<Failure, DisputeEntity>> raiseDispute(
       RaiseDisputeParams params);
   Future<Either<Failure, DisputeEntity>> submitEvidence(

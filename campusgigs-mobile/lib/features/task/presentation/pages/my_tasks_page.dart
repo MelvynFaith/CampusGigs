@@ -1,23 +1,16 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
-import '../../../../core/error/failures.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/api_error_widget.dart';
-import '../../data/models/task_model.dart';
-import '../../domain/entities/task_entity.dart';
 import '../../domain/repositories/task_repository.dart';
+import '../bloc/my_tasks_cubit.dart';
 import '../widgets/task_card_widget.dart';
-
-const int _pageSize = 20;
 
 const List<String> _categories = [
   'Design',
@@ -36,36 +29,13 @@ String _sortLabel(TaskSort sort) => switch (sort) {
       TaskSort.budgetLowToHigh => 'Budget: Low -> High',
     };
 
-enum _TaskStatusFilter {
-  all('All', null),
-  open('Open', 'OPEN'),
-  inProgress('In Progress', 'IN_PROGRESS'),
-  completed('Completed', 'COMPLETED'),
-  cancelled('Cancelled', 'CANCELLED');
-
-  const _TaskStatusFilter(this.label, this.apiValue);
-
-  final String label;
-  final String? apiValue;
-
-  bool matches(TaskEntity task) {
-    return switch (this) {
-      _TaskStatusFilter.all => true,
-      _TaskStatusFilter.open => task.status == TaskStatus.open,
-      _TaskStatusFilter.inProgress => task.status == TaskStatus.inProgress,
-      _TaskStatusFilter.completed => task.status == TaskStatus.completed,
-      _TaskStatusFilter.cancelled => task.status == TaskStatus.cancelled,
-    };
-  }
-}
-
 final class MyTasksPage extends StatelessWidget {
   const MyTasksPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<_MyTasksCubit>(
-      create: (_) => _MyTasksCubit(GetIt.I<DioClient>())..loadFirstPage(),
+    return BlocProvider<MyTasksCubit>(
+      create: (_) => MyTasksCubit(GetIt.I<TaskRepository>())..load(),
       child: const _MyTasksView(),
     );
   }
@@ -103,24 +73,24 @@ final class _MyTasksViewState extends State<_MyTasksView> {
     }
     final position = _scrollController.position;
     if (position.pixels >= position.maxScrollExtent - 240) {
-      context.read<_MyTasksCubit>().loadNextPage();
+      context.read<MyTasksCubit>().showMore();
     }
   }
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
-      context.read<_MyTasksCubit>().searchChanged(value);
+      context.read<MyTasksCubit>().search(value);
     });
   }
 
   void _clearSearch() {
     _debounce?.cancel();
     _searchController.clear();
-    context.read<_MyTasksCubit>().searchChanged('');
+    context.read<MyTasksCubit>().search('');
   }
 
-  Future<void> _openFilterSheet(_MyTasksState state) {
+  Future<void> _openFilterSheet(MyTasksState state) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -130,15 +100,15 @@ final class _MyTasksViewState extends State<_MyTasksView> {
         initialCategory: state.category,
         initialSort: state.sort,
         onApply: (status, category, sort) => context
-            .read<_MyTasksCubit>()
-            .filtersApplied(status: status, category: category, sort: sort),
+            .read<MyTasksCubit>()
+            .applyFilters(status: status, category: category, sort: sort),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<_MyTasksCubit, _MyTasksState>(
+    return BlocConsumer<MyTasksCubit, MyTasksState>(
       listener: (context, state) {
         if (state.failure != null && state.tasks.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -166,21 +136,22 @@ final class _MyTasksViewState extends State<_MyTasksView> {
               ),
               _ActiveFilterChips(
                 state: state,
-                onRemoveStatus: () => context
-                    .read<_MyTasksCubit>()
-                    .statusChanged(_TaskStatusFilter.all),
+                onRemoveStatus: () => context.read<MyTasksCubit>().applyFilters(
+                      status: TaskStatusFilter.all,
+                      category: state.category,
+                      sort: state.sort,
+                    ),
                 onRemoveCategory: () =>
-                    context.read<_MyTasksCubit>().filtersApplied(
+                    context.read<MyTasksCubit>().applyFilters(
                           status: state.statusFilter,
                           category: null,
                           sort: state.sort,
                         ),
-                onRemoveSort: () =>
-                    context.read<_MyTasksCubit>().filtersApplied(
-                          status: state.statusFilter,
-                          category: state.category,
-                          sort: TaskSort.latest,
-                        ),
+                onRemoveSort: () => context.read<MyTasksCubit>().applyFilters(
+                      status: state.statusFilter,
+                      category: state.category,
+                      sort: TaskSort.latest,
+                    ),
                 onRemoveSearch: _clearSearch,
               ),
               Expanded(
@@ -278,7 +249,7 @@ final class _SearchBar extends StatelessWidget {
 }
 
 final class _ActiveFilterChips extends StatelessWidget {
-  final _MyTasksState state;
+  final MyTasksState state;
   final VoidCallback onRemoveStatus;
   final VoidCallback onRemoveCategory;
   final VoidCallback onRemoveSort;
@@ -295,7 +266,7 @@ final class _ActiveFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chips = <Widget>[
-      if (state.statusFilter != _TaskStatusFilter.all)
+      if (state.statusFilter != TaskStatusFilter.all)
         _chip(state.statusFilter.label, onRemoveStatus),
       if (state.category != null) _chip(state.category!, onRemoveCategory),
       if (state.sort != TaskSort.latest)
@@ -319,11 +290,11 @@ final class _ActiveFilterChips extends StatelessWidget {
 }
 
 final class _FilterSheet extends StatefulWidget {
-  final _TaskStatusFilter initialStatus;
+  final TaskStatusFilter initialStatus;
   final String? initialCategory;
   final TaskSort initialSort;
   final void Function(
-    _TaskStatusFilter status,
+    TaskStatusFilter status,
     String? category,
     TaskSort sort,
   ) onApply;
@@ -340,7 +311,7 @@ final class _FilterSheet extends StatefulWidget {
 }
 
 final class _FilterSheetState extends State<_FilterSheet> {
-  late _TaskStatusFilter _status = widget.initialStatus;
+  late TaskStatusFilter _status = widget.initialStatus;
   late String? _category = widget.initialCategory;
   late TaskSort _sort = widget.initialSort;
 
@@ -366,7 +337,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final status in _TaskStatusFilter.values)
+              for (final status in TaskStatusFilter.values)
                 ChoiceChip(
                   label: Text(status.label),
                   selected: _status == status,
@@ -416,7 +387,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
                 child: OutlinedButton(
                   onPressed: () {
                     widget.onApply(
-                      _TaskStatusFilter.all,
+                      TaskStatusFilter.all,
                       null,
                       TaskSort.latest,
                     );
@@ -444,7 +415,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
 }
 
 final class _MyTasksBody extends StatelessWidget {
-  final _MyTasksState state;
+  final MyTasksState state;
   final ScrollController scrollController;
 
   const _MyTasksBody({
@@ -464,16 +435,14 @@ final class _MyTasksBody extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: ApiErrorWidget(
           failure: state.failure!,
-          onRetry: context.read<_MyTasksCubit>().loadFirstPage,
+          onRetry: context.read<MyTasksCubit>().load,
         ),
       );
     }
 
     final tasks = state.visibleTasks;
     return RefreshIndicator(
-      onRefresh: () async {
-        context.read<_MyTasksCubit>().loadFirstPage();
-      },
+      onRefresh: context.read<MyTasksCubit>().load,
       child: tasks.isEmpty
           ? ListView(
               controller: scrollController,
@@ -485,7 +454,7 @@ final class _MyTasksBody extends StatelessWidget {
               controller: scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              itemCount: tasks.length + (state.isLoadingMore ? 1 : 0),
+              itemCount: tasks.length + (state.canShowMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index >= tasks.length) {
                   return const Padding(
@@ -577,382 +546,4 @@ final class _EmptyState extends StatelessWidget {
       ],
     );
   }
-}
-
-final class _MyTasksCubit extends Cubit<_MyTasksState> {
-  final DioClient dioClient;
-
-  _MyTasksCubit(this.dioClient) : super(const _MyTasksState());
-
-  void loadFirstPage() {
-    emit(
-      state.copyWith(
-        tasks: const [],
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        isLoadingMore: false,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void loadNextPage() {
-    if (state.isLoading || state.isLoadingMore || !state.canLoadMore) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(state.copyWith(visibleLimit: state.visibleLimit + _pageSize));
-      return;
-    }
-
-    emit(state.copyWith(isLoadingMore: true, failure: _FailurePatch.clear));
-    _loadPage(state.page + 1, replace: false);
-  }
-
-  void statusChanged(_TaskStatusFilter filter) {
-    filtersApplied(status: filter, category: state.category, sort: state.sort);
-  }
-
-  void filtersApplied({
-    required _TaskStatusFilter status,
-    required String? category,
-    required TaskSort sort,
-  }) {
-    if (state.statusFilter == status &&
-        state.category == category &&
-        state.sort == sort) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(
-        state.copyWith(
-          statusFilter: status,
-          category: category,
-          clearCategory: category == null,
-          sort: sort,
-          visibleLimit: _pageSize,
-          failure: _FailurePatch.clear,
-        ),
-      );
-      return;
-    }
-
-    emit(
-      state.copyWith(
-        tasks: const [],
-        statusFilter: status,
-        category: category,
-        clearCategory: category == null,
-        sort: sort,
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void searchChanged(String query) {
-    final trimmed = query.trim();
-    if (state.searchQuery == trimmed) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(
-        state.copyWith(
-          searchQuery: trimmed,
-          visibleLimit: _pageSize,
-          failure: _FailurePatch.clear,
-        ),
-      );
-      return;
-    }
-
-    emit(
-      state.copyWith(
-        tasks: const [],
-        searchQuery: trimmed,
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void _loadPage(int page, {required bool replace}) {
-    dioClient.get<Map<String, dynamic>>(
-      '${ApiConstants.me}/tasks',
-      queryParameters: {
-        'page': page,
-        'size': _pageSize,
-        if (state.statusFilter.apiValue != null)
-          'status': state.statusFilter.apiValue,
-        if (state.category != null && state.category!.isNotEmpty)
-          'category': state.category,
-        'sort': state.sort.apiValue,
-        if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
-      },
-    ).then<void>((response) {
-      if (isClosed) {
-        return;
-      }
-
-      final pageData = _pageFrom(response.data, page);
-      final nextTasks = replace
-          ? pageData.tasks
-          : <TaskEntity>[...state.tasks, ...pageData.tasks];
-      final nextVisibleLimit = pageData.isPaginated
-          ? state.visibleLimit
-          : (replace ? _pageSize : state.visibleLimit + _pageSize);
-
-      emit(
-        state.copyWith(
-          tasks: nextTasks,
-          page: page,
-          visibleLimit: nextVisibleLimit,
-          usesLocalPagination: !pageData.isPaginated,
-          isLastPage: pageData.isLast,
-          isLoading: false,
-          isLoadingMore: false,
-          failure: _FailurePatch.clear,
-        ),
-      );
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            isLoading: false,
-            isLoadingMore: false,
-            failure: _FailurePatch.set(_failureFrom(error)),
-          ),
-        );
-      }
-    });
-  }
-
-  _TaskPageData _pageFrom(Map<String, dynamic>? body, int page) {
-    final data = body?['data'] ?? body;
-    if (data is List) {
-      final tasks = _tasksFrom(data);
-      return _TaskPageData(
-        tasks: tasks,
-        isLast: tasks.length <= _pageSize,
-        isPaginated: false,
-      );
-    }
-
-    if (data is Map) {
-      final content = data['content'] ?? data['items'] ?? data['tasks'];
-      if (content is List) {
-        final tasks = _tasksFrom(content);
-        final isPaginated = data.containsKey('last') ||
-            data.containsKey('totalPages') ||
-            data.containsKey('number');
-
-        return _TaskPageData(
-          tasks: tasks,
-          isLast: isPaginated ? _isLastPage(data, tasks.length) : true,
-          isPaginated: isPaginated,
-        );
-      }
-    }
-
-    return const _TaskPageData(
-      tasks: [],
-      isLast: true,
-      isPaginated: false,
-    );
-  }
-
-  List<TaskEntity> _tasksFrom(List<dynamic> data) {
-    return data
-        .whereType<Map>()
-        .map((item) => TaskModel.fromJson(Map<String, dynamic>.from(item)))
-        .toList(growable: false);
-  }
-
-  bool _isLastPage(Map<dynamic, dynamic> data, int received) {
-    final last = data['last'];
-    if (last is bool) {
-      return last;
-    }
-
-    final totalPages = data['totalPages'];
-    final number = data['number'];
-    if (totalPages is num && number is num) {
-      return number + 1 >= totalPages;
-    }
-
-    return received < _pageSize;
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-
-      final message = error.message ?? 'Unable to load your tasks';
-      final statusCode = error.response?.statusCode;
-      if (statusCode == 401 || statusCode == 403) {
-        return UnauthorizedFailure(message);
-      }
-      if (statusCode == 404) {
-        return NotFoundFailure(message);
-      }
-      if (statusCode != null && statusCode >= 500) {
-        return ServerFailure(message, 'SERVER_ERROR');
-      }
-      return NetworkFailure(message);
-    }
-    return NetworkFailure('Unable to load your tasks');
-  }
-}
-
-final class _MyTasksState {
-  final List<TaskEntity> tasks;
-  final _TaskStatusFilter statusFilter;
-  final String? category;
-  final TaskSort sort;
-  final String searchQuery;
-  final int page;
-  final int visibleLimit;
-  final bool usesLocalPagination;
-  final bool isLastPage;
-  final bool isLoading;
-  final bool isLoadingMore;
-  final Failure? failure;
-
-  const _MyTasksState({
-    this.tasks = const [],
-    this.statusFilter = _TaskStatusFilter.all,
-    this.category,
-    this.sort = TaskSort.latest,
-    this.searchQuery = '',
-    this.page = 0,
-    this.visibleLimit = _pageSize,
-    this.usesLocalPagination = false,
-    this.isLastPage = false,
-    this.isLoading = false,
-    this.isLoadingMore = false,
-    this.failure,
-  });
-
-  List<TaskEntity> get filteredTasks {
-    final query = searchQuery.toLowerCase();
-    final filtered = tasks.where((task) {
-      final matchesStatus = statusFilter.matches(task);
-      final matchesCategory = category == null || task.category == category;
-      final matchesSearch =
-          query.isEmpty || task.title.toLowerCase().contains(query);
-      return matchesStatus && matchesCategory && matchesSearch;
-    }).toList(growable: false);
-    filtered.sort(_compareTasks);
-    return filtered;
-  }
-
-  List<TaskEntity> get visibleTasks {
-    final filtered = filteredTasks;
-    if (!usesLocalPagination) {
-      return filtered;
-    }
-    return filtered.take(visibleLimit).toList(growable: false);
-  }
-
-  bool get canLoadMore {
-    if (usesLocalPagination) {
-      return visibleTasks.length < filteredTasks.length;
-    }
-    return !isLastPage;
-  }
-
-  _MyTasksState copyWith({
-    List<TaskEntity>? tasks,
-    _TaskStatusFilter? statusFilter,
-    String? category,
-    bool clearCategory = false,
-    TaskSort? sort,
-    String? searchQuery,
-    int? page,
-    int? visibleLimit,
-    bool? usesLocalPagination,
-    bool? isLastPage,
-    bool? isLoading,
-    bool? isLoadingMore,
-    Object? failure = _FailurePatch.keep,
-  }) {
-    return _MyTasksState(
-      tasks: tasks ?? this.tasks,
-      statusFilter: statusFilter ?? this.statusFilter,
-      category: clearCategory ? null : (category ?? this.category),
-      sort: sort ?? this.sort,
-      searchQuery: searchQuery ?? this.searchQuery,
-      page: page ?? this.page,
-      visibleLimit: visibleLimit ?? this.visibleLimit,
-      usesLocalPagination: usesLocalPagination ?? this.usesLocalPagination,
-      isLastPage: isLastPage ?? this.isLastPage,
-      isLoading: isLoading ?? this.isLoading,
-      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-      failure: _nextFailure(failure),
-    );
-  }
-
-  Failure? _nextFailure(Object? failure) {
-    if (failure == _FailurePatch.keep) {
-      return this.failure;
-    }
-    if (failure == _FailurePatch.clear) {
-      return null;
-    }
-    if (failure is Failure) {
-      return failure;
-    }
-    return this.failure;
-  }
-
-  int _compareTasks(TaskEntity a, TaskEntity b) {
-    return switch (sort) {
-      TaskSort.latest => b.createdAt.compareTo(a.createdAt),
-      TaskSort.budgetHighToLow => _sortBudget(b).compareTo(_sortBudget(a)),
-      TaskSort.budgetLowToHigh => _sortBudget(a).compareTo(_sortBudget(b)),
-    };
-  }
-
-  double _sortBudget(TaskEntity task) {
-    if (task.budgetMin > 0) {
-      return task.budgetMin;
-    }
-    return task.budget;
-  }
-}
-
-final class _TaskPageData {
-  final List<TaskEntity> tasks;
-  final bool isLast;
-  final bool isPaginated;
-
-  const _TaskPageData({
-    required this.tasks,
-    required this.isLast,
-    required this.isPaginated,
-  });
-}
-
-enum _FailurePatch {
-  keep,
-  clear;
-
-  static Failure set(Failure failure) => failure;
 }

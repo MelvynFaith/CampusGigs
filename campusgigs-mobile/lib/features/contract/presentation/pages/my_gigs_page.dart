@@ -1,74 +1,28 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
-import '../../../../core/error/failures.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../contract/domain/entities/milestone_entity.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/escrow_progress_bar.dart';
 import '../../../shared/widgets/status_badge.dart';
-import '../../data/models/contract_model.dart';
 import '../../domain/entities/contract_entity.dart';
-import '../../../contract/domain/entities/milestone_entity.dart';
-
-const int _pageSize = 20;
-
-enum _GigStatusFilter {
-  all('All', null),
-  inProgress('In Progress', ContractStatus.active),
-  pendingReview('Pending Review', ContractStatus.pendingReview),
-  completed('Completed', ContractStatus.completed),
-  disputed('Disputed', ContractStatus.disputed),
-  refunded('Refunded', ContractStatus.refunded),
-  settled('Settled', ContractStatus.partiallySettled);
-
-  const _GigStatusFilter(this.label, this.status);
-
-  final String label;
-  final ContractStatus? status;
-
-  bool matches(ContractEntity contract) {
-    return switch (this) {
-      _GigStatusFilter.all => true,
-      _GigStatusFilter.inProgress => contract.status == ContractStatus.active,
-      _GigStatusFilter.pendingReview =>
-        contract.status == ContractStatus.pendingReview ||
-            contract.status == ContractStatus.delivered,
-      _GigStatusFilter.completed => contract.status == ContractStatus.completed,
-      _GigStatusFilter.disputed => contract.status == ContractStatus.disputed ||
-          contract.status == ContractStatus.autoDisputed,
-      _GigStatusFilter.refunded => contract.status == ContractStatus.refunded,
-      _GigStatusFilter.settled =>
-        contract.status == ContractStatus.partiallySettled,
-    };
-  }
-}
-
-enum _GigSort {
-  latest('Latest'),
-  amountHighToLow('Amount: High -> Low'),
-  amountLowToHigh('Amount: Low -> High');
-
-  const _GigSort(this.label);
-
-  final String label;
-}
+import '../../domain/repositories/contract_repository.dart';
+import '../bloc/my_gigs_cubit.dart';
 
 final class MyGigsPage extends StatelessWidget {
   const MyGigsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<_MyGigsCubit>(
-      create: (_) => _MyGigsCubit(GetIt.I<DioClient>())..loadFirstPage(),
+    return BlocProvider<MyGigsCubit>(
+      create: (_) => MyGigsCubit(GetIt.I<ContractRepository>())..load(),
       child: const _MyGigsView(),
     );
   }
@@ -106,24 +60,24 @@ final class _MyGigsViewState extends State<_MyGigsView> {
     }
     final position = _scrollController.position;
     if (position.pixels >= position.maxScrollExtent - 240) {
-      context.read<_MyGigsCubit>().loadNextPage();
+      context.read<MyGigsCubit>().showMore();
     }
   }
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
-      context.read<_MyGigsCubit>().searchChanged(value);
+      context.read<MyGigsCubit>().search(value);
     });
   }
 
   void _clearSearch() {
     _debounce?.cancel();
     _searchController.clear();
-    context.read<_MyGigsCubit>().searchChanged('');
+    context.read<MyGigsCubit>().search('');
   }
 
-  Future<void> _openFilterSheet(_MyGigsState state) {
+  Future<void> _openFilterSheet(MyGigsState state) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -132,15 +86,15 @@ final class _MyGigsViewState extends State<_MyGigsView> {
         initialStatus: state.statusFilter,
         initialSort: state.sort,
         onApply: (status, sort) => context
-            .read<_MyGigsCubit>()
-            .filtersApplied(status: status, sort: sort),
+            .read<MyGigsCubit>()
+            .applyFilters(status: status, sort: sort),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<_MyGigsCubit, _MyGigsState>(
+    return BlocConsumer<MyGigsCubit, MyGigsState>(
       listener: (context, state) {
         if (state.failure != null && state.contracts.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -168,12 +122,13 @@ final class _MyGigsViewState extends State<_MyGigsView> {
               ),
               _ActiveFilterChips(
                 state: state,
-                onRemoveStatus: () => context
-                    .read<_MyGigsCubit>()
-                    .statusChanged(_GigStatusFilter.all),
-                onRemoveSort: () => context.read<_MyGigsCubit>().filtersApplied(
+                onRemoveStatus: () => context.read<MyGigsCubit>().applyFilters(
+                      status: GigStatusFilter.all,
+                      sort: state.sort,
+                    ),
+                onRemoveSort: () => context.read<MyGigsCubit>().applyFilters(
                       status: state.statusFilter,
-                      sort: _GigSort.latest,
+                      sort: GigSort.latest,
                     ),
                 onRemoveSearch: _clearSearch,
               ),
@@ -272,7 +227,7 @@ final class _SearchBar extends StatelessWidget {
 }
 
 final class _ActiveFilterChips extends StatelessWidget {
-  final _MyGigsState state;
+  final MyGigsState state;
   final VoidCallback onRemoveStatus;
   final VoidCallback onRemoveSort;
   final VoidCallback onRemoveSearch;
@@ -287,9 +242,9 @@ final class _ActiveFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chips = <Widget>[
-      if (state.statusFilter != _GigStatusFilter.all)
+      if (state.statusFilter != GigStatusFilter.all)
         _chip(state.statusFilter.label, onRemoveStatus),
-      if (state.sort != _GigSort.latest) _chip(state.sort.label, onRemoveSort),
+      if (state.sort != GigSort.latest) _chip(state.sort.label, onRemoveSort),
       if (state.searchQuery.isNotEmpty)
         _chip('"${state.searchQuery}"', onRemoveSearch),
     ];
@@ -309,9 +264,9 @@ final class _ActiveFilterChips extends StatelessWidget {
 }
 
 final class _FilterSheet extends StatefulWidget {
-  final _GigStatusFilter initialStatus;
-  final _GigSort initialSort;
-  final void Function(_GigStatusFilter status, _GigSort sort) onApply;
+  final GigStatusFilter initialStatus;
+  final GigSort initialSort;
+  final void Function(GigStatusFilter status, GigSort sort) onApply;
 
   const _FilterSheet({
     required this.initialStatus,
@@ -324,8 +279,8 @@ final class _FilterSheet extends StatefulWidget {
 }
 
 final class _FilterSheetState extends State<_FilterSheet> {
-  late _GigStatusFilter _status = widget.initialStatus;
-  late _GigSort _sort = widget.initialSort;
+  late GigStatusFilter _status = widget.initialStatus;
+  late GigSort _sort = widget.initialSort;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +304,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final status in _GigStatusFilter.values)
+              for (final status in GigStatusFilter.values)
                 ChoiceChip(
                   label: Text(status.label),
                   selected: _status == status,
@@ -364,7 +319,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final sort in _GigSort.values)
+              for (final sort in GigSort.values)
                 ChoiceChip(
                   label: Text(sort.label),
                   selected: _sort == sort,
@@ -378,7 +333,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () {
-                    widget.onApply(_GigStatusFilter.all, _GigSort.latest);
+                    widget.onApply(GigStatusFilter.all, GigSort.latest);
                     Navigator.of(context).pop();
                   },
                   child: const Text('Reset'),
@@ -403,7 +358,7 @@ final class _FilterSheetState extends State<_FilterSheet> {
 }
 
 final class _MyGigsBody extends StatelessWidget {
-  final _MyGigsState state;
+  final MyGigsState state;
   final ScrollController scrollController;
 
   const _MyGigsBody({
@@ -423,16 +378,14 @@ final class _MyGigsBody extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: ApiErrorWidget(
           failure: state.failure!,
-          onRetry: context.read<_MyGigsCubit>().loadFirstPage,
+          onRetry: context.read<MyGigsCubit>().load,
         ),
       );
     }
 
     final contracts = state.visibleContracts;
     return RefreshIndicator(
-      onRefresh: () async {
-        context.read<_MyGigsCubit>().loadFirstPage();
-      },
+      onRefresh: context.read<MyGigsCubit>().load,
       child: contracts.isEmpty
           ? ListView(
               controller: scrollController,
@@ -444,7 +397,7 @@ final class _MyGigsBody extends StatelessWidget {
               controller: scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              itemCount: contracts.length + (state.isLoadingMore ? 1 : 0),
+              itemCount: contracts.length + (state.canShowMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index >= contracts.length) {
                   return const Padding(
@@ -639,374 +592,4 @@ final class _EmptyState extends StatelessWidget {
       ],
     );
   }
-}
-
-final class _MyGigsCubit extends Cubit<_MyGigsState> {
-  final DioClient dioClient;
-
-  _MyGigsCubit(this.dioClient) : super(const _MyGigsState());
-
-  void loadFirstPage() {
-    emit(
-      state.copyWith(
-        contracts: const [],
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        isLoadingMore: false,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void loadNextPage() {
-    if (state.isLoading || state.isLoadingMore || !state.canLoadMore) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(state.copyWith(visibleLimit: state.visibleLimit + _pageSize));
-      return;
-    }
-
-    emit(state.copyWith(isLoadingMore: true, failure: _FailurePatch.clear));
-    _loadPage(state.page + 1, replace: false);
-  }
-
-  void statusChanged(_GigStatusFilter filter) {
-    filtersApplied(status: filter, sort: state.sort);
-  }
-
-  void filtersApplied({
-    required _GigStatusFilter status,
-    required _GigSort sort,
-  }) {
-    if (state.statusFilter == status && state.sort == sort) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(
-        state.copyWith(
-          statusFilter: status,
-          sort: sort,
-          visibleLimit: _pageSize,
-          failure: _FailurePatch.clear,
-        ),
-      );
-      return;
-    }
-
-    emit(
-      state.copyWith(
-        contracts: const [],
-        statusFilter: status,
-        sort: sort,
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void searchChanged(String query) {
-    final trimmed = query.trim();
-    if (state.searchQuery == trimmed) {
-      return;
-    }
-
-    if (state.usesLocalPagination) {
-      emit(
-        state.copyWith(
-          searchQuery: trimmed,
-          visibleLimit: _pageSize,
-          failure: _FailurePatch.clear,
-        ),
-      );
-      return;
-    }
-
-    emit(
-      state.copyWith(
-        contracts: const [],
-        searchQuery: trimmed,
-        page: 0,
-        visibleLimit: _pageSize,
-        isLastPage: false,
-        isLoading: true,
-        failure: _FailurePatch.clear,
-      ),
-    );
-    _loadPage(0, replace: true);
-  }
-
-  void _loadPage(int page, {required bool replace}) {
-    dioClient.get<Map<String, dynamic>>(
-      '${ApiConstants.me}/contracts',
-      queryParameters: {
-        'page': page,
-        'size': _pageSize,
-        if (state.statusFilter.status != null)
-          'status': _statusApiValue(state.statusFilter.status!),
-        if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
-      },
-    ).then<void>((response) {
-      if (isClosed) {
-        return;
-      }
-
-      final pageData = _pageFrom(response.data);
-      final nextContracts = replace
-          ? pageData.contracts
-          : <ContractEntity>[...state.contracts, ...pageData.contracts];
-      final nextVisibleLimit = pageData.isPaginated
-          ? state.visibleLimit
-          : (replace ? _pageSize : state.visibleLimit + _pageSize);
-
-      emit(
-        state.copyWith(
-          contracts: nextContracts,
-          page: page,
-          visibleLimit: nextVisibleLimit,
-          usesLocalPagination: !pageData.isPaginated,
-          isLastPage: pageData.isLast,
-          isLoading: false,
-          isLoadingMore: false,
-          failure: _FailurePatch.clear,
-        ),
-      );
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            isLoading: false,
-            isLoadingMore: false,
-            failure: _FailurePatch.set(_failureFrom(error)),
-          ),
-        );
-      }
-    });
-  }
-
-  _GigPageData _pageFrom(Map<String, dynamic>? body) {
-    final data = body?['data'] ?? body;
-    if (data is List) {
-      final contracts = _contractsFrom(data);
-      return _GigPageData(
-        contracts: contracts,
-        isLast: contracts.length <= _pageSize,
-        isPaginated: false,
-      );
-    }
-
-    if (data is Map) {
-      final content = data['content'] ?? data['items'] ?? data['contracts'];
-      if (content is List) {
-        final contracts = _contractsFrom(content);
-        final isPaginated = data.containsKey('last') ||
-            data.containsKey('totalPages') ||
-            data.containsKey('number');
-        return _GigPageData(
-          contracts: contracts,
-          isLast: isPaginated ? _isLastPage(data, contracts.length) : true,
-          isPaginated: isPaginated,
-        );
-      }
-    }
-
-    return const _GigPageData(
-      contracts: [],
-      isLast: true,
-      isPaginated: false,
-    );
-  }
-
-  List<ContractEntity> _contractsFrom(List<dynamic> data) {
-    return data
-        .whereType<Map>()
-        .map((item) => ContractModel.fromJson(Map<String, dynamic>.from(item)))
-        .toList(growable: false);
-  }
-
-  bool _isLastPage(Map<dynamic, dynamic> data, int received) {
-    final last = data['last'];
-    if (last is bool) {
-      return last;
-    }
-
-    final totalPages = data['totalPages'];
-    final number = data['number'];
-    if (totalPages is num && number is num) {
-      return number + 1 >= totalPages;
-    }
-
-    return received < _pageSize;
-  }
-
-  String _statusApiValue(ContractStatus status) {
-    return switch (status) {
-      ContractStatus.active => 'IN_PROGRESS',
-      ContractStatus.delivered => 'PENDING_REVIEW',
-      ContractStatus.pendingReview => 'PENDING_REVIEW',
-      ContractStatus.completed => 'COMPLETED',
-      ContractStatus.disputed => 'DISPUTED',
-      ContractStatus.autoDisputed => 'AUTO_DISPUTED',
-      ContractStatus.refunded => 'REFUNDED',
-      ContractStatus.partiallySettled => 'PARTIALLY_SETTLED',
-    };
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-      final message = error.message ?? 'Unable to load your gigs';
-      final statusCode = error.response?.statusCode;
-      if (statusCode == 401 || statusCode == 403) {
-        return UnauthorizedFailure(message);
-      }
-      if (statusCode == 404) {
-        return NotFoundFailure(message);
-      }
-      if (statusCode != null && statusCode >= 500) {
-        return ServerFailure(message, 'SERVER_ERROR');
-      }
-      return NetworkFailure(message);
-    }
-    return NetworkFailure('Unable to load your gigs');
-  }
-}
-
-final class _MyGigsState {
-  final List<ContractEntity> contracts;
-  final _GigStatusFilter statusFilter;
-  final _GigSort sort;
-  final String searchQuery;
-  final int page;
-  final int visibleLimit;
-  final bool usesLocalPagination;
-  final bool isLastPage;
-  final bool isLoading;
-  final bool isLoadingMore;
-  final Failure? failure;
-
-  const _MyGigsState({
-    this.contracts = const [],
-    this.statusFilter = _GigStatusFilter.all,
-    this.sort = _GigSort.latest,
-    this.searchQuery = '',
-    this.page = 0,
-    this.visibleLimit = _pageSize,
-    this.usesLocalPagination = false,
-    this.isLastPage = false,
-    this.isLoading = false,
-    this.isLoadingMore = false,
-    this.failure,
-  });
-
-  List<ContractEntity> get filteredContracts {
-    final query = searchQuery.toLowerCase();
-    final filtered = contracts.where((contract) {
-      final matchesStatus = statusFilter.matches(contract);
-      final matchesSearch =
-          query.isEmpty || contract.title.toLowerCase().contains(query);
-      return matchesStatus && matchesSearch;
-    }).toList(growable: false);
-    filtered.sort(_compareContracts);
-    return filtered;
-  }
-
-  List<ContractEntity> get visibleContracts {
-    final filtered = filteredContracts;
-    if (!usesLocalPagination) {
-      return filtered;
-    }
-    return filtered.take(visibleLimit).toList(growable: false);
-  }
-
-  bool get canLoadMore {
-    if (usesLocalPagination) {
-      return visibleContracts.length < filteredContracts.length;
-    }
-    return !isLastPage;
-  }
-
-  _MyGigsState copyWith({
-    List<ContractEntity>? contracts,
-    _GigStatusFilter? statusFilter,
-    _GigSort? sort,
-    String? searchQuery,
-    int? page,
-    int? visibleLimit,
-    bool? usesLocalPagination,
-    bool? isLastPage,
-    bool? isLoading,
-    bool? isLoadingMore,
-    Object? failure = _FailurePatch.keep,
-  }) {
-    return _MyGigsState(
-      contracts: contracts ?? this.contracts,
-      statusFilter: statusFilter ?? this.statusFilter,
-      sort: sort ?? this.sort,
-      searchQuery: searchQuery ?? this.searchQuery,
-      page: page ?? this.page,
-      visibleLimit: visibleLimit ?? this.visibleLimit,
-      usesLocalPagination: usesLocalPagination ?? this.usesLocalPagination,
-      isLastPage: isLastPage ?? this.isLastPage,
-      isLoading: isLoading ?? this.isLoading,
-      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-      failure: _nextFailure(failure),
-    );
-  }
-
-  Failure? _nextFailure(Object? failure) {
-    if (failure == _FailurePatch.keep) {
-      return this.failure;
-    }
-    if (failure == _FailurePatch.clear) {
-      return null;
-    }
-    if (failure is Failure) {
-      return failure;
-    }
-    return this.failure;
-  }
-
-  int _compareContracts(ContractEntity a, ContractEntity b) {
-    return switch (sort) {
-      _GigSort.latest => _dateOf(b).compareTo(_dateOf(a)),
-      _GigSort.amountHighToLow => b.escrowTotal.compareTo(a.escrowTotal),
-      _GigSort.amountLowToHigh => a.escrowTotal.compareTo(b.escrowTotal),
-    };
-  }
-
-  DateTime _dateOf(ContractEntity contract) {
-    return contract.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-  }
-}
-
-final class _GigPageData {
-  final List<ContractEntity> contracts;
-  final bool isLast;
-  final bool isPaginated;
-
-  const _GigPageData({
-    required this.contracts,
-    required this.isLast,
-    required this.isPaginated,
-  });
-}
-
-enum _FailurePatch {
-  keep,
-  clear;
-
-  static Failure set(Failure failure) => failure;
 }

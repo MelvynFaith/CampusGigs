@@ -1,13 +1,9 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
-import '../../../../core/error/failures.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -23,6 +19,8 @@ import '../../../profile/presentation/widgets/user_avatar_widget.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../domain/entities/task_entity.dart';
+import '../../domain/repositories/task_repository.dart';
+import '../bloc/task_actions_cubit.dart';
 import '../bloc/task_bloc.dart';
 import '../bloc/task_event.dart';
 import '../bloc/task_state.dart';
@@ -46,14 +44,11 @@ final class TaskDetailPage extends StatelessWidget {
         BlocProvider<BidBloc>(
           create: (_) => GetIt.I<BidBloc>(),
         ),
-        BlocProvider<_BidSelectionCubit>(
-          create: (_) => _BidSelectionCubit(GetIt.I<DioClient>()),
-        ),
-        BlocProvider<_TaskContractLookupCubit>(
-          create: (_) => _TaskContractLookupCubit(GetIt.I<DioClient>()),
-        ),
-        BlocProvider<_BidEditCubit>(
-          create: (_) => _BidEditCubit(GetIt.I<DioClient>()),
+        BlocProvider<TaskActionsCubit>(
+          create: (_) => TaskActionsCubit(
+            taskRepository: GetIt.I<TaskRepository>(),
+            bidRepository: GetIt.I<BidRepository>(),
+          ),
         ),
       ],
       child: _TaskDetailView(taskId: taskId),
@@ -108,59 +103,25 @@ final class _TaskDetailViewState extends State<_TaskDetailView> {
             }
           },
         ),
-        BlocListener<_BidSelectionCubit, _BidSelectionState>(
+        BlocListener<TaskActionsCubit, TaskActionState>(
           listener: (context, state) {
             switch (state) {
-              case _BidSelectionFailure():
+              case TaskActionDone(:final message):
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.failure.message)),
-                );
-              case _BidSelectionSuccess():
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Bid selected')),
+                  SnackBar(content: Text(message)),
                 );
                 context
                     .read<TaskBloc>()
                     .add(TaskDetailLoadRequested(widget.taskId));
-              default:
-                break;
-            }
-          },
-        ),
-        BlocListener<_TaskContractLookupCubit, _TaskContractLookupState>(
-          listener: (context, state) {
-            switch (state) {
-              case _TaskContractLookupSuccess():
+              case TaskActionFailure(:final failure):
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(failure.message)),
+                );
+              case TaskContractFound(:final contractId):
                 context.push(
-                  RouteConstants.contract.replaceFirst(
-                    ':id',
-                    state.contractId,
-                  ),
+                  RouteConstants.contract.replaceFirst(':id', contractId),
                 );
-              case _TaskContractLookupFailure():
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.failure.message)),
-                );
-              default:
-                break;
-            }
-          },
-        ),
-        BlocListener<_BidEditCubit, _BidEditState>(
-          listener: (context, state) {
-            switch (state) {
-              case _BidEditSuccess():
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Bid updated')),
-                );
-                context
-                    .read<TaskBloc>()
-                    .add(TaskDetailLoadRequested(widget.taskId));
-              case _BidEditFailure():
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.failure.message)),
-                );
-              default:
+              case TaskActionIdle() || TaskActionInProgress():
                 break;
             }
           },
@@ -170,44 +131,38 @@ final class _TaskDetailViewState extends State<_TaskDetailView> {
         builder: (context, taskState) {
           return BlocBuilder<BidBloc, BidState>(
             builder: (context, bidState) {
-              return BlocBuilder<_BidSelectionCubit, _BidSelectionState>(
-                builder: (context, selectionState) {
-                  return BlocBuilder<_TaskContractLookupCubit,
-                      _TaskContractLookupState>(
-                    builder: (context, contractLookupState) {
-                      return LoadingOverlay(
-                        isLoading: taskState is TaskLoading ||
-                            bidState is BidLoading ||
-                            selectionState is _BidSelectionLoading ||
-                            contractLookupState is _TaskContractLookupLoading,
-                        child: Scaffold(
-                          appBar: AppBar(
-                            title: const Text('Gig details'),
-                            centerTitle: true,
-                            leading: IconButton(
-                              onPressed: () => context.canPop()
-                                  ? context.pop()
-                                  : context.go(RouteConstants.tasks),
-                              icon: const Icon(Icons.arrow_back_rounded),
+              return BlocBuilder<TaskActionsCubit, TaskActionState>(
+                builder: (context, actionState) {
+                  return LoadingOverlay(
+                    isLoading: taskState is TaskLoading ||
+                        bidState is BidLoading ||
+                        actionState is TaskActionInProgress,
+                    child: Scaffold(
+                      appBar: AppBar(
+                        title: const Text('Gig details'),
+                        centerTitle: true,
+                        leading: IconButton(
+                          onPressed: () => context.canPop()
+                              ? context.pop()
+                              : context.go(RouteConstants.tasks),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                      ),
+                      body: switch (taskState) {
+                        TaskDetailSuccess() =>
+                          _DetailContent(task: taskState.task),
+                        TaskFailure() => Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: ApiErrorWidget(
+                              failure: taskState.failure,
+                              onRetry: () => context.read<TaskBloc>().add(
+                                    TaskDetailLoadRequested(widget.taskId),
+                                  ),
                             ),
                           ),
-                          body: switch (taskState) {
-                            TaskDetailSuccess() =>
-                              _DetailContent(task: taskState.task),
-                            TaskFailure() => Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: ApiErrorWidget(
-                                  failure: taskState.failure,
-                                  onRetry: () => context.read<TaskBloc>().add(
-                                        TaskDetailLoadRequested(widget.taskId),
-                                      ),
-                                ),
-                              ),
-                            _ => const SizedBox.shrink(),
-                          },
-                        ),
-                      );
-                    },
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
                   );
                 },
               );
@@ -398,7 +353,7 @@ final class _DetailContent extends StatelessWidget {
                 isShortlisted: bid.status == 'SHORTLISTED',
                 onSelect: isOwner && isOpen
                     ? () => context
-                        .read<_BidSelectionCubit>()
+                        .read<TaskActionsCubit>()
                         .selectBid(taskId: task.id, bidId: bid.id)
                     : null,
               ),
@@ -415,14 +370,15 @@ final class _DetailContent extends StatelessWidget {
             label: 'View contract',
             trailingIcon: Icons.assignment_outlined,
             onPressed: () =>
-                context.read<_TaskContractLookupCubit>().loadForTask(task.id),
+                context.read<TaskActionsCubit>().findContract(task.id),
           ),
         if (isOwner && isOpen) ...[
           const SizedBox(height: 12),
           CgButton.ghost(
             label: 'Cancel task',
             leadingIcon: Icons.cancel_outlined,
-            onPressed: () => _cancelTask(context, task.id),
+            onPressed: () =>
+                context.read<TaskActionsCubit>().cancelTask(task.id),
           ),
         ],
       ],
@@ -454,7 +410,7 @@ final class _DetailContent extends StatelessWidget {
     BidEntity? existingBid,
   }) {
     final bidBloc = context.read<BidBloc>();
-    final editCubit = context.read<_BidEditCubit>();
+    final actions = context.read<TaskActionsCubit>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -472,49 +428,21 @@ final class _DetailContent extends StatelessWidget {
           initialProposal: existingBid?.proposal,
           initialDays: existingBid?.estimatedDays,
           onSubmit: (amount, proposal, days) {
+            final params = SubmitBidParams(
+              taskId: task.id,
+              amount: amount,
+              proposal: proposal,
+              estimatedDays: days,
+            );
             if (existingBid == null) {
-              bidBloc.add(
-                BidSubmitRequested(
-                  SubmitBidParams(
-                    taskId: task.id,
-                    amount: amount,
-                    proposal: proposal,
-                    estimatedDays: days,
-                  ),
-                ),
-              );
+              bidBloc.add(BidSubmitRequested(params));
             } else {
-              editCubit.updateBid(
-                taskId: task.id,
-                bidId: existingBid.id,
-                amount: amount,
-                proposal: proposal,
-                estimatedDays: days,
-              );
+              actions.updateBid(existingBid.id, params);
             }
           },
         );
       },
     );
-  }
-
-  void _cancelTask(BuildContext context, String taskId) {
-    GetIt.I<DioClient>()
-        .put<Map<String, dynamic>>('${ApiConstants.tasks}/$taskId/cancel')
-        .then<void>((_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Task cancelled')),
-        );
-        context.read<TaskBloc>().add(TaskDetailLoadRequested(taskId));
-      }
-    }).onError<Object>((error, _) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to cancel task')),
-        );
-      }
-    });
   }
 }
 
@@ -558,8 +486,8 @@ final class _EmptyBids extends StatelessWidget {
               color: AppColors.chip,
               borderRadius: BorderRadius.circular(20),
             ),
-            child:
-                const Icon(Icons.inbox_outlined, color: AppColors.ink, size: 42),
+            child: const Icon(Icons.inbox_outlined,
+                color: AppColors.ink, size: 42),
           ),
           const SizedBox(height: 12),
           Text(
@@ -660,7 +588,8 @@ final class _BidSheetState extends State<_BidSheet> {
               const SizedBox(height: 14),
               // Gig context chip
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: AppColors.chip,
                   borderRadius: BorderRadius.circular(16),
@@ -709,8 +638,8 @@ final class _BidSheetState extends State<_BidSheet> {
                 controller: _amountController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 decoration: const InputDecoration(
                   prefixText: r'$  ',
                   prefixStyle: TextStyle(
@@ -772,8 +701,8 @@ final class _BidSheetState extends State<_BidSheet> {
                     _StepperBtn(
                       icon: Icons.remove_rounded,
                       filled: false,
-                      onTap: () => setState(
-                          () => _days = _days > 1 ? _days - 1 : 1),
+                      onTap: () =>
+                          setState(() => _days = _days > 1 ? _days - 1 : 1),
                     ),
                     const SizedBox(width: 8),
                     _StepperBtn(
@@ -855,200 +784,5 @@ final class _StepperBtn extends StatelessWidget {
             size: 20, color: filled ? Colors.white : AppColors.text2),
       ),
     );
-  }
-}
-
-sealed class _BidSelectionState {
-  const _BidSelectionState();
-}
-
-final class _BidSelectionInitial extends _BidSelectionState {
-  const _BidSelectionInitial();
-}
-
-final class _BidSelectionLoading extends _BidSelectionState {
-  const _BidSelectionLoading();
-}
-
-final class _BidSelectionSuccess extends _BidSelectionState {
-  const _BidSelectionSuccess();
-}
-
-final class _BidSelectionFailure extends _BidSelectionState {
-  final Failure failure;
-
-  const _BidSelectionFailure(this.failure);
-}
-
-final class _BidSelectionCubit extends Cubit<_BidSelectionState> {
-  final DioClient dioClient;
-
-  _BidSelectionCubit(this.dioClient) : super(const _BidSelectionInitial());
-
-  void selectBid({
-    required String taskId,
-    required String bidId,
-  }) {
-    emit(const _BidSelectionLoading());
-    dioClient.post<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId/select-bid',
-      data: {'bidId': bidId},
-    ).then<void>((_) {
-      if (!isClosed) {
-        emit(const _BidSelectionSuccess());
-      }
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(_BidSelectionFailure(_failureFrom(error)));
-      }
-    });
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-      return NetworkFailure(error.message ?? 'Unable to select bid');
-    }
-    return NetworkFailure('Unable to select bid');
-  }
-}
-
-sealed class _TaskContractLookupState {
-  const _TaskContractLookupState();
-}
-
-final class _TaskContractLookupInitial extends _TaskContractLookupState {
-  const _TaskContractLookupInitial();
-}
-
-final class _TaskContractLookupLoading extends _TaskContractLookupState {
-  const _TaskContractLookupLoading();
-}
-
-final class _TaskContractLookupSuccess extends _TaskContractLookupState {
-  final String contractId;
-
-  const _TaskContractLookupSuccess(this.contractId);
-}
-
-final class _TaskContractLookupFailure extends _TaskContractLookupState {
-  final Failure failure;
-
-  const _TaskContractLookupFailure(this.failure);
-}
-
-final class _TaskContractLookupCubit extends Cubit<_TaskContractLookupState> {
-  final DioClient dioClient;
-
-  _TaskContractLookupCubit(this.dioClient)
-      : super(const _TaskContractLookupInitial());
-
-  void loadForTask(String taskId) {
-    emit(const _TaskContractLookupLoading());
-    dioClient
-        .get<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId/contract',
-    )
-        .then<void>((response) {
-      final contractId = _contractIdFrom(response.data);
-      if (contractId == null || contractId.isEmpty) {
-        emit(_TaskContractLookupFailure(
-          NotFoundFailure('No contract found for this task'),
-        ));
-        return;
-      }
-      emit(_TaskContractLookupSuccess(contractId));
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(_TaskContractLookupFailure(_failureFrom(error)));
-      }
-    });
-  }
-
-  String? _contractIdFrom(Map<String, dynamic>? body) {
-    final data = body?['data'] ?? body;
-    if (data is Map<String, dynamic>) {
-      return (data['id'] ?? data['contractId'])?.toString();
-    }
-    return null;
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-      return NetworkFailure(error.message ?? 'Unable to load contract');
-    }
-    return NetworkFailure('Unable to load contract');
-  }
-}
-
-sealed class _BidEditState {
-  const _BidEditState();
-}
-
-final class _BidEditInitial extends _BidEditState {
-  const _BidEditInitial();
-}
-
-final class _BidEditLoading extends _BidEditState {
-  const _BidEditLoading();
-}
-
-final class _BidEditSuccess extends _BidEditState {
-  const _BidEditSuccess();
-}
-
-final class _BidEditFailure extends _BidEditState {
-  final Failure failure;
-
-  const _BidEditFailure(this.failure);
-}
-
-final class _BidEditCubit extends Cubit<_BidEditState> {
-  final DioClient dioClient;
-
-  _BidEditCubit(this.dioClient) : super(const _BidEditInitial());
-
-  void updateBid({
-    required String taskId,
-    required String bidId,
-    required double amount,
-    required String proposal,
-    required int estimatedDays,
-  }) {
-    emit(const _BidEditLoading());
-    dioClient.put<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId/bids/$bidId',
-      data: {
-        'amount': amount,
-        'proposal': proposal,
-        'estimatedDays': estimatedDays,
-      },
-    ).then<void>((_) {
-      if (!isClosed) {
-        emit(const _BidEditSuccess());
-      }
-    }).onError<Object>((error, stackTrace) {
-      if (!isClosed) {
-        emit(_BidEditFailure(_failureFrom(error)));
-      }
-    });
-  }
-
-  Failure _failureFrom(Object error) {
-    if (error is DioException) {
-      final mapped = error.error;
-      if (mapped is Failure) {
-        return mapped;
-      }
-      return NetworkFailure(error.message ?? 'Unable to update bid');
-    }
-    return NetworkFailure('Unable to update bid');
   }
 }

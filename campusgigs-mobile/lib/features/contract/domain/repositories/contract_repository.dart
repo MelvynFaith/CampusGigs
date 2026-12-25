@@ -6,6 +6,9 @@ import '../entities/contract_entity.dart';
 
 abstract interface class ContractRepository {
   Future<Either<Failure, ContractEntity>> getContract(String contractId);
+
+  /// Every contract the signed-in user is part of.
+  Future<Either<Failure, List<ContractEntity>>> getMyContracts();
   Future<Either<Failure, ContractEntity>> markDelivered(
     String contractId, {
     String? notes,
