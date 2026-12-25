@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 
 class TaskControllerTest extends ControllerIntegrationTest {
@@ -165,5 +167,30 @@ class TaskControllerTest extends ControllerIntegrationTest {
                 }
                 """.formatted(UUID.randomUUID(),
                 Instant.now().plus(30, ChronoUnit.DAYS));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "\"deadline\": \"2020-01-01T00:00:00Z\"",
+        "\"budgetMin\": 200",
+        "\"isMilestoneBased\": true",
+        "\"isMilestoneBased\": true, \"milestones\": ["
+                + "{\"title\": \"A\", \"percentage\": 60, \"orderIndex\": 1}]",
+        "\"isMilestoneBased\": true, \"milestones\": ["
+                + "{\"title\": \"A\", \"percentage\": 50, \"orderIndex\": 1},"
+                + "{\"title\": \"B\", \"percentage\": 50, \"orderIndex\": 1}]"
+    })
+    void createTask_whenValuesMakeNoSense_returnsBadRequest(String override) throws Exception {
+        // Later duplicates win in JSON, so the override replaces the valid default.
+        mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", bearer(loginAs(CLIENT_EMAIL)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title": "T", "description": "D", "category": "Design",
+                         "budgetMin": 50, "budgetMax": 100, "maxRevisions": 1,
+                         "deadline": "2099-01-01T00:00:00Z", %s}
+                        """.formatted(override)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
     }
 }

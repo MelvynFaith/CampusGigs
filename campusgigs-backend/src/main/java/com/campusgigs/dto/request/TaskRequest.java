@@ -3,6 +3,8 @@ package com.campusgigs.dto.request;
 import com.campusgigs.domain.enums.RankingStrategy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,9 +18,9 @@ public record TaskRequest(
         @NotBlank String description,
         @NotBlank @Size(max = 100) String category,
         List<String> skillTags,
-        @NotNull @DecimalMin(value = "0.00") BigDecimal budgetMin,
-        @NotNull @DecimalMin(value = "0.00") BigDecimal budgetMax,
-        @NotNull Instant deadline,
+        @NotNull @DecimalMin(value = "0.00") @Digits(integer = 13, fraction = 2) BigDecimal budgetMin,
+        @NotNull @DecimalMin(value = "0.00") @Digits(integer = 13, fraction = 2) BigDecimal budgetMax,
+        @NotNull @Future Instant deadline,
         @Min(0) int maxRevisions,
         boolean isMilestoneBased,
         @Valid List<MilestoneRequest> milestones,
