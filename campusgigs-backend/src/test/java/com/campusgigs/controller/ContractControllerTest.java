@@ -1,5 +1,6 @@
 package com.campusgigs.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -164,5 +165,21 @@ class ContractControllerTest extends ControllerIntegrationTest {
                 .header("Authorization", bearer(clientToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void acceptDelivery_whenPayoutFails_keepsContractPendingReview() throws Exception {
+        String client = loginAs(CLIENT_EMAIL);
+        String freelancer = loginAs(FREELANCER_EMAIL);
+        UUID contractId = createPendingReviewContract(client, freelancer);
+        jdbcTemplate.update("DELETE FROM escrow_locks WHERE contract_id = ?", contractId);
+
+        mockMvc.perform(put("/api/v1/contracts/{contractId}/accept", contractId)
+                .header("Authorization", bearer(client)))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM contracts WHERE contract_id = ?", String.class, contractId))
+                .isEqualTo("PENDING_REVIEW");
     }
 }
