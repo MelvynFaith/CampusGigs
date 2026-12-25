@@ -21,4 +21,7 @@ abstract interface class AuthRepository {
   Future<UserEntity?> getSavedUser();
 
   Future<Either<Failure, UserEntity>> refreshUser();
+
+  /// Always signs out on this device, also when the server is unreachable.
+  Future<void> logout();
 }

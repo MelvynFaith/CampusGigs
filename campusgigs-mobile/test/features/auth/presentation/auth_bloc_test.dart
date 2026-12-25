@@ -2,6 +2,7 @@ import 'package:campusgigs_mobile/core/error/failures.dart';
 import 'package:campusgigs_mobile/core/network/session_tokens.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/get_saved_user_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/login_usecase.dart';
+import 'package:campusgigs_mobile/features/auth/application/usecases/logout_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/refresh_user_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/register_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/domain/entities/user_entity.dart';
@@ -44,6 +45,7 @@ void main() {
         registerUseCase: RegisterUseCase(repository),
         getSavedUserUseCase: GetSavedUserUseCase(repository),
         refreshUserUseCase: RefreshUserUseCase(repository),
+        logoutUseCase: LogoutUseCase(repository),
         tokens: tokens,
       );
     });
@@ -116,7 +118,7 @@ void main() {
         ),
       );
       await bloc.stream.firstWhere((state) => state is AuthAuthenticated);
-      await tokens.clear();
+      when(() => repository.logout()).thenAnswer((_) async {});
 
       await expectLater(
         tokens.refresh(rejectedToken: 'access'),
@@ -125,6 +127,7 @@ void main() {
       await pumpEventQueue();
 
       expect(bloc.isAuthenticated, isFalse);
+      verify(() => repository.logout()).called(1);
     });
   });
 }

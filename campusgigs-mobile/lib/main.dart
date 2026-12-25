@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/constants/app_constants.dart';
@@ -9,9 +10,11 @@ import 'core/network/dio_client.dart';
 import 'core/network/session_tokens.dart';
 import 'core/network/sse_client.dart';
 import 'core/router/app_router.dart' as app_router;
+import 'core/storage/local_caches.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/application/usecases/get_saved_user_usecase.dart';
 import 'features/auth/application/usecases/login_usecase.dart';
+import 'features/auth/application/usecases/logout_usecase.dart';
 import 'features/auth/application/usecases/refresh_user_usecase.dart';
 import 'features/auth/application/usecases/register_usecase.dart';
 import 'features/auth/data/datasources/auth_local_datasource.dart';
@@ -20,6 +23,7 @@ import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/auth/presentation/bloc/auth_state.dart';
 import 'features/bid/application/usecases/shortlist_bid_usecase.dart';
 import 'features/bid/application/usecases/submit_bid_usecase.dart';
 import 'features/bid/data/datasources/bid_remote_datasource.dart';
@@ -53,6 +57,7 @@ import 'features/notification/data/datasources/notification_remote_datasource.da
 import 'features/notification/data/repositories/notification_repository_impl.dart';
 import 'features/notification/domain/repositories/notification_repository.dart';
 import 'features/notification/presentation/bloc/notification_bloc.dart';
+import 'features/notification/presentation/bloc/notification_event.dart';
 import 'features/dispute/application/usecases/assign_dispute_usecase.dart';
 import 'features/dispute/application/usecases/deliberate_dispute_usecase.dart';
 import 'features/dispute/application/usecases/get_dispute_usecase.dart';
@@ -122,7 +127,10 @@ void setupDi() {
   }
   if (!GetIt.I.isRegistered<AuthLocalDataSource>()) {
     GetIt.I.registerLazySingleton<AuthLocalDataSource>(
-      () => AuthLocalDataSourceImpl(GetIt.I<SessionTokens>()),
+      () => AuthLocalDataSourceImpl(
+        tokens: GetIt.I<SessionTokens>(),
+        clearCaches: clearLocalCaches,
+      ),
     );
   }
   if (!GetIt.I.isRegistered<AuthRepository>()) {
@@ -150,6 +158,7 @@ void setupDi() {
         registerUseCase: GetIt.I<RegisterUseCase>(),
         getSavedUserUseCase: GetSavedUserUseCase(GetIt.I<AuthRepository>()),
         refreshUserUseCase: RefreshUserUseCase(GetIt.I<AuthRepository>()),
+        logoutUseCase: LogoutUseCase(GetIt.I<AuthRepository>()),
         tokens: GetIt.I<SessionTokens>(),
       ),
     );
@@ -490,19 +499,36 @@ void setupDi() {
   }
 }
 
-class CampusGigsApp extends StatelessWidget {
+class CampusGigsApp extends StatefulWidget {
   const CampusGigsApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final authBloc = GetIt.I<AuthBloc>();
+  State<CampusGigsApp> createState() => _CampusGigsAppState();
+}
 
+class _CampusGigsAppState extends State<CampusGigsApp> {
+  final AuthBloc _authBloc = GetIt.I<AuthBloc>();
+  late final GoRouter _router = app_router.AppRouter.create(_authBloc);
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return BlocProvider<AuthBloc>.value(
-      value: authBloc,
-      child: MaterialApp.router(
-        title: AppConstants.appName,
-        theme: AppTheme.light,
-        routerConfig: app_router.AppRouter.create(authBloc),
+      value: _authBloc,
+      child: BlocListener<AuthBloc, AuthState>(
+        listenWhen: (_, current) => current is AuthUnauthenticated,
+        listener: (_, __) =>
+            GetIt.I<NotificationBloc>().add(const NotificationStopped()),
+        child: MaterialApp.router(
+          title: AppConstants.appName,
+          theme: AppTheme.light,
+          routerConfig: _router,
+        ),
       ),
     );
   }
