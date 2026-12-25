@@ -8,8 +8,8 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/constants/api_constants.dart';
-import '../../../core/network/auth_interceptor.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/network/session_tokens.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// Renders a server-stored attachment by its relative [downloadUrl]: images
@@ -56,7 +56,7 @@ class _RemoteAttachmentViewState extends State<RemoteAttachmentView> {
 
   Future<void> _loadToken() async {
     final token = await GetIt.I<FlutterSecureStorage>()
-        .read(key: AuthInterceptor.accessTokenKey);
+        .read(key: SessionTokens.accessTokenKey);
     if (mounted) {
       setState(() => _token = token);
     }
@@ -171,15 +171,14 @@ class _RemoteAttachmentViewState extends State<RemoteAttachmentView> {
   Future<void> _openFile(BuildContext context) async {
     setState(() => _downloading = true);
     try {
-      final response = await DioClient().get<List<int>>(
+      final response = await GetIt.I<DioClient>().get<List<int>>(
         _url,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: _headers,
-        ),
+        options: Options(responseType: ResponseType.bytes),
       );
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/${widget.fileName}');
+      // The name comes from another user: never let it point elsewhere.
+      final name = widget.fileName.split(RegExp(r'[/\\]')).last;
+      final file = File('${dir.path}/$name');
       await file.writeAsBytes(response.data ?? const []);
       await OpenFilex.open(file.path);
     } on Object {

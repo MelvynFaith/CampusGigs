@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../core/network/auth_interceptor.dart';
+import '../../../../core/network/session_tokens.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
@@ -31,7 +31,7 @@ final class ChatPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return FutureBuilder<String?>(
       future: GetIt.I<FlutterSecureStorage>()
-          .read(key: AuthInterceptor.accessTokenKey),
+          .read(key: SessionTokens.accessTokenKey),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return Scaffold(

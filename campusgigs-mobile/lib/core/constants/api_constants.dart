@@ -11,6 +11,7 @@ abstract final class ApiConstants {
   static const String login = '$auth/login';
   static const String register = '$auth/register';
   static const String refresh = '$auth/refresh';
+  static const String logout = '$auth/logout';
   static const String me = '$apiVersion/users/me';
   static const String admin = '$apiVersion/admin';
   static const String tasks = '$apiVersion/tasks';

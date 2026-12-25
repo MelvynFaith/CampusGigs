@@ -4,34 +4,28 @@ import 'package:flutter/foundation.dart';
 import '../constants/api_constants.dart';
 import 'auth_interceptor.dart';
 import 'error_interceptor.dart';
+import 'session_tokens.dart';
 
 final class DioClient {
-  static DioClient? _instance;
-
   final Dio dio;
 
-  factory DioClient() {
-    return _instance ??= DioClient._(
-      Dio(
-        BaseOptions(
-          baseUrl: baseUrl,
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 15),
-          headers: const {'Content-Type': 'application/json'},
-        ),
-      ),
-    );
-  }
-
-  DioClient._(this.dio) {
+  DioClient(SessionTokens tokens)
+      : dio = Dio(
+          BaseOptions(
+            baseUrl: baseUrl,
+            connectTimeout: const Duration(seconds: 10),
+            receiveTimeout: const Duration(seconds: 15),
+            headers: const {'Content-Type': 'application/json'},
+          ),
+        ) {
     dio.interceptors
-      ..add(AuthInterceptor())
+      ..add(AuthInterceptor(tokens: tokens))
       ..add(ErrorInterceptor());
     if (kDebugMode) {
       dio.interceptors.add(LogInterceptor(
         requestHeader: false,
         requestBody: false,
-        responseBody: true,
+        responseHeader: false,
         logPrint: (log) => debugPrint(log.toString()),
       ));
     }
