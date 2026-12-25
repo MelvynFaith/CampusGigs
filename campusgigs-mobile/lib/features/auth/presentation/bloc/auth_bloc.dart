@@ -1,7 +1,8 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:async';
 
-import '../../../../core/network/auth_interceptor.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/network/session_tokens.dart';
 import '../../../../core/router/app_router.dart' as app_router;
 import '../../application/usecases/login_usecase.dart';
 import '../../application/usecases/register_usecase.dart';
@@ -12,17 +13,19 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     implements app_router.AuthBloc {
   final LoginUseCase loginUseCase;
   final RegisterUseCase registerUseCase;
-  final FlutterSecureStorage secureStorage;
+  final SessionTokens tokens;
+  late final StreamSubscription<void> _expiredSubscription;
 
   AuthBloc({
     required this.loginUseCase,
     required this.registerUseCase,
-    FlutterSecureStorage? secureStorage,
-  })  : secureStorage = secureStorage ?? const FlutterSecureStorage(),
-        super(const AuthUnauthenticated()) {
+    required this.tokens,
+  }) : super(const AuthUnauthenticated()) {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
+    _expiredSubscription =
+        tokens.expired.listen((_) => add(const AuthLogoutRequested()));
   }
 
   @override
@@ -43,7 +46,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     await result.fold(
       (failure) async => emit(AuthFailure(failure)),
       (session) async {
-        await _storeTokens(
+        await tokens.save(
           accessToken: session.accessToken,
           refreshToken: session.refreshToken,
         );
@@ -61,7 +64,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     await result.fold(
       (failure) async => emit(AuthFailure(failure)),
       (session) async {
-        await _storeTokens(
+        await tokens.save(
           accessToken: session.accessToken,
           refreshToken: session.refreshToken,
         );
@@ -74,22 +77,13 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState>
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    await secureStorage.delete(key: AuthInterceptor.accessTokenKey);
-    await secureStorage.delete(key: AuthInterceptor.refreshTokenKey);
+    await tokens.clear();
     emit(const AuthUnauthenticated());
   }
 
-  Future<void> _storeTokens({
-    required String accessToken,
-    required String refreshToken,
-  }) async {
-    await secureStorage.write(
-      key: AuthInterceptor.accessTokenKey,
-      value: accessToken,
-    );
-    await secureStorage.write(
-      key: AuthInterceptor.refreshTokenKey,
-      value: refreshToken,
-    );
+  @override
+  Future<void> close() async {
+    await _expiredSubscription.cancel();
+    return super.close();
   }
 }

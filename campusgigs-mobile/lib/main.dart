@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/network/dio_client.dart';
+import 'core/network/session_tokens.dart';
 import 'core/network/sse_client.dart';
 import 'core/router/app_router.dart' as app_router;
 import 'core/theme/app_theme.dart';
@@ -89,7 +90,9 @@ Future<void> main() async {
 
 void setupDi() {
   if (!GetIt.I.isRegistered<DioClient>()) {
-    GetIt.I.registerLazySingleton<DioClient>(DioClient.new);
+    GetIt.I.registerLazySingleton<DioClient>(
+      () => DioClient(GetIt.I<SessionTokens>()),
+    );
   }
   if (!GetIt.I.isRegistered<SseClient>()) {
     GetIt.I.registerLazySingleton<SseClient>(SseClient.new);
@@ -97,6 +100,11 @@ void setupDi() {
   if (!GetIt.I.isRegistered<FlutterSecureStorage>()) {
     GetIt.I.registerLazySingleton<FlutterSecureStorage>(
       () => const FlutterSecureStorage(),
+    );
+  }
+  if (!GetIt.I.isRegistered<SessionTokens>()) {
+    GetIt.I.registerLazySingleton<SessionTokens>(
+      () => SessionTokens(storage: GetIt.I<FlutterSecureStorage>()),
     );
   }
   if (!GetIt.I.isRegistered<AuthRemoteDataSource>()) {
@@ -124,7 +132,7 @@ void setupDi() {
       () => AuthBloc(
         loginUseCase: GetIt.I<LoginUseCase>(),
         registerUseCase: GetIt.I<RegisterUseCase>(),
-        secureStorage: GetIt.I<FlutterSecureStorage>(),
+        tokens: GetIt.I<SessionTokens>(),
       ),
     );
   }

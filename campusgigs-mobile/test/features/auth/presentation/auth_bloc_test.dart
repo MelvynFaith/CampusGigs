@@ -1,4 +1,4 @@
-import 'package:campusgigs_mobile/core/network/auth_interceptor.dart';
+import 'package:campusgigs_mobile/core/network/session_tokens.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/login_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/application/usecases/register_usecase.dart';
 import 'package:campusgigs_mobile/features/auth/domain/entities/user_entity.dart';
@@ -7,18 +7,17 @@ import 'package:campusgigs_mobile/features/auth/presentation/bloc/auth_bloc.dart
 import 'package:campusgigs_mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:campusgigs_mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dartz/dartz.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-final class _MockAuthRepository extends Mock implements AuthRepository {}
+import '../../../core/network/fakes.dart';
 
-final class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
+final class _MockAuthRepository extends Mock implements AuthRepository {}
 
 void main() {
   group('AuthBloc', () {
     late _MockAuthRepository repository;
-    late _MockSecureStorage secureStorage;
+    late SessionTokens tokens;
     late AuthBloc bloc;
 
     const session = AuthSession(
@@ -36,11 +35,11 @@ void main() {
 
     setUp(() {
       repository = _MockAuthRepository();
-      secureStorage = _MockSecureStorage();
+      tokens = SessionTokens(storage: FakeSecureStorage());
       bloc = AuthBloc(
         loginUseCase: LoginUseCase(repository),
         registerUseCase: RegisterUseCase(repository),
-        secureStorage: secureStorage,
+        tokens: tokens,
       );
     });
 
@@ -55,18 +54,6 @@ void main() {
           password: 'password',
         ),
       ).thenAnswer((_) async => right(session));
-      when(
-        () => secureStorage.write(
-          key: AuthInterceptor.accessTokenKey,
-          value: 'access',
-        ),
-      ).thenAnswer((_) async {});
-      when(
-        () => secureStorage.write(
-          key: AuthInterceptor.refreshTokenKey,
-          value: 'refresh',
-        ),
-      ).thenAnswer((_) async {});
 
       final states = expectLater(
         bloc.stream,
@@ -84,16 +71,33 @@ void main() {
           ),
         ),
       );
-      await untilCalled(
-        () => secureStorage.write(
-          key: AuthInterceptor.refreshTokenKey,
-          value: 'refresh',
-        ),
-      );
       await states;
 
       expect(bloc.isAuthenticated, isTrue);
       expect(bloc.isAdmin, isTrue);
+      expect(await tokens.accessToken(), 'access');
+      expect(await tokens.refreshToken(), 'refresh');
+    });
+
+    test('expiredSession_signsTheUserOut', () async {
+      when(
+        () => repository.login(email: 'mel@example.com', password: 'password'),
+      ).thenAnswer((_) async => right(session));
+      bloc.add(
+        const AuthLoginRequested(
+          LoginParams(email: 'mel@example.com', password: 'password'),
+        ),
+      );
+      await bloc.stream.firstWhere((state) => state is AuthAuthenticated);
+      await tokens.clear();
+
+      await expectLater(
+        tokens.refresh(rejectedToken: 'access'),
+        throwsA(isA<SessionExpiredException>()),
+      );
+      await pumpEventQueue();
+
+      expect(bloc.isAuthenticated, isFalse);
     });
   });
 }

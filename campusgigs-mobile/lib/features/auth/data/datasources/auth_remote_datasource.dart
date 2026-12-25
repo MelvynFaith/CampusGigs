@@ -35,26 +35,7 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     final data =
         (response.data?['data'] ?? response.data) as Map<String, dynamic>;
-    final accessToken =
-        (data['accessToken'] ?? data['access_token'] ?? '').toString();
-    final refreshToken =
-        (data['refreshToken'] ?? data['refresh_token'] ?? '').toString();
-
-    final meResponse = await Dio().get<Map<String, dynamic>>(
-      '$apiBaseUrl/users/me',
-      options: Options(headers: {
-        'Authorization': 'Bearer $accessToken',
-        'Content-Type': 'application/json',
-      }),
-    );
-    final meData = (meResponse.data?['data'] ?? meResponse.data ?? const {})
-        as Map<String, dynamic>;
-
-    return AuthSessionModel(
-      user: UserModel.fromJson(meData),
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-    );
+    return _sessionFrom(data);
   }
 
   @override
@@ -78,25 +59,22 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     final data =
         (response.data?['data'] ?? response.data) as Map<String, dynamic>;
-    final accessToken =
-        (data['accessToken'] ?? data['access_token'] ?? '').toString();
-    final refreshToken =
-        (data['refreshToken'] ?? data['refresh_token'] ?? '').toString();
+    return _sessionFrom(data);
+  }
 
-    final meResponse = await Dio().get<Map<String, dynamic>>(
-      '$apiBaseUrl/users/me',
-      options: Options(headers: {
-        'Authorization': 'Bearer $accessToken',
-        'Content-Type': 'application/json',
-      }),
+  Future<AuthSessionModel> _sessionFrom(Map<String, dynamic> tokens) async {
+    final accessToken = (tokens['accessToken'] ?? '').toString();
+    final response = await dioClient.get<Map<String, dynamic>>(
+      ApiConstants.me,
+      options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
     );
-    final meData = (meResponse.data?['data'] ?? meResponse.data ?? const {})
+    final user = (response.data?['data'] ?? const <String, dynamic>{})
         as Map<String, dynamic>;
 
     return AuthSessionModel(
-      user: UserModel.fromJson(meData),
+      user: UserModel.fromJson(user),
       accessToken: accessToken,
-      refreshToken: refreshToken,
+      refreshToken: (tokens['refreshToken'] ?? '').toString(),
     );
   }
 }

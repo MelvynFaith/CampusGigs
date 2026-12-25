@@ -5,7 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/route_constants.dart';
-import '../../../../core/network/auth_interceptor.dart';
+import '../../../../core/network/session_tokens.dart';
 import '../bloc/notification_bloc.dart';
 import '../bloc/notification_event.dart';
 import '../bloc/notification_state.dart';
@@ -20,7 +20,7 @@ final class NotificationBell extends StatelessWidget {
   Widget build(BuildContext context) {
     return FutureBuilder<String?>(
       future: GetIt.I<FlutterSecureStorage>()
-          .read(key: AuthInterceptor.accessTokenKey),
+          .read(key: SessionTokens.accessTokenKey),
       builder: (context, snapshot) {
         final bloc = GetIt.I<NotificationBloc>();
         if (snapshot.connectionState == ConnectionState.done &&
