@@ -1,8 +1,10 @@
 package com.campusgigs.service.attachment;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import org.springframework.http.ContentDisposition;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -65,6 +67,14 @@ public final class AttachmentSupport {
         } catch (IOException exception) {
             throw new IllegalStateException("Failed to read attachment: " + fileName(file));
         }
+    }
+
+    /** Header value that stays valid when the name has quotes, accents or line breaks. */
+    public static String inlineDisposition(String fileName) {
+        return ContentDisposition.inline()
+                .filename(fileName, StandardCharsets.UTF_8)
+                .build()
+                .toString();
     }
 
     public static String fileName(MultipartFile file) {

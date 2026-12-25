@@ -5,6 +5,7 @@ import com.campusgigs.dto.response.ApiResponse;
 import com.campusgigs.dto.response.ChatMessageResponse;
 import com.campusgigs.dto.response.UnreadCountResponse;
 import com.campusgigs.service.ChatService;
+import com.campusgigs.service.attachment.AttachmentSupport;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -83,7 +84,7 @@ public class ChatController {
                 .contentType(mediaType)
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
-                        "inline; filename=\"" + attachment.getFileName() + "\"")
+                        AttachmentSupport.inlineDisposition(attachment.getFileName()))
                 .body(new ByteArrayResource(attachment.getData()));
     }
 }
