@@ -9,7 +9,6 @@ import 'package:campusgigs_mobile/features/contract/domain/repositories/contract
 import 'package:campusgigs_mobile/features/contract/presentation/bloc/contract_bloc.dart';
 import 'package:campusgigs_mobile/features/contract/presentation/bloc/contract_event.dart';
 import 'package:campusgigs_mobile/features/contract/presentation/bloc/contract_state.dart';
-import 'package:campusgigs_mobile/features/contract/application/usecases/deliver_milestone_usecase.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,7 +29,6 @@ void main() {
         acceptDeliveryUseCase: AcceptDeliveryUseCase(repository),
         requestRevisionUseCase: RequestRevisionUseCase(repository),
         acceptMilestoneUseCase: AcceptMilestoneUseCase(repository),
-        deliverMilestoneUseCase: DeliverMilestoneUseCase(repository),
       );
     });
 

@@ -18,12 +18,6 @@ abstract interface class ContractRemoteDataSource {
     required String contractId,
     required String milestoneId,
   });
-  Future<ContractModel> deliverMilestone({
-    required String contractId,
-    required String milestoneId,
-    required String notes,
-    required String attachmentUrl,
-  });
 }
 
 final class ContractRemoteDataSourceImpl implements ContractRemoteDataSource {
@@ -88,23 +82,6 @@ final class ContractRemoteDataSourceImpl implements ContractRemoteDataSource {
   }) async {
     final response = await dioClient.put<Map<String, dynamic>>(
       '${ApiConstants.contracts}/$contractId/milestones/$milestoneId/accept',
-    );
-    return ContractModel.fromJson(_payload(response.data));
-  }
-
-  @override
-  Future<ContractModel> deliverMilestone({
-    required String contractId,
-    required String milestoneId,
-    required String notes,
-    required String attachmentUrl,
-  }) async {
-    final response = await dioClient.put<Map<String, dynamic>>(
-      '${ApiConstants.contracts}/$contractId/milestones/$milestoneId/deliver',
-      data: {
-        'notes': notes,
-        if (attachmentUrl.isNotEmpty) 'attachmentUrl': attachmentUrl,
-      },
     );
     return ContractModel.fromJson(_payload(response.data));
   }
