@@ -29,9 +29,8 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
     required this.getMessagesUseCase,
     required this.sendMessageUseCase,
     required this.markReadUseCase,
-    SseClient? sseClient,
-  })  : sseClient = sseClient ?? SseClient(),
-        super(const ChatInitial()) {
+    required this.sseClient,
+  }) : super(const ChatInitial()) {
     on<ChatStarted>(_onStarted);
     on<ChatLoadMoreRequested>(_onLoadMore);
     on<ChatMessageSubmitted>(_onSubmitted);
@@ -59,7 +58,7 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
     await _sseSubscription?.cancel();
     _sseSubscription =
         sseClient.stream.listen((sseEvent) => add(ChatSseReceived(sseEvent)));
-    await sseClient.connect(event.taskId, event.jwt);
+    sseClient.connect(event.taskId);
   }
 
   Future<void> _onLoadMore(
@@ -121,6 +120,10 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
     ChatSseReceived event,
     Emitter<ChatState> emit,
   ) async {
+    if (event.event.type == SseEventType.reconnected) {
+      await _mergeNewestPage(emit);
+      return;
+    }
     if (event.event.type != SseEventType.chatMessage) {
       return;
     }
@@ -138,15 +141,8 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     final attachmentCount = _intFrom(payload['attachmentCount']);
     if (attachmentCount > 0) {
-      // The push payload omits attachment URLs, so refetch the newest page and
-      // merge any messages we don't already have.
-      final result = await getMessagesUseCase(_contractId, size: pageSize);
-      result.fold(
-        (_) {},
-        (latest) => emit(current.copyWith(
-          messages: _mergeAppend(current.messages, _ascending(latest)),
-        )),
-      );
+      // The push payload omits attachment URLs, so refetch.
+      await _mergeNewestPage(emit);
     } else {
       final message = ChatMessageModel.fromSsePayload(payload);
       emit(current.copyWith(
@@ -154,6 +150,19 @@ final class ChatBloc extends Bloc<ChatEvent, ChatState> {
       ));
     }
     _markReadSilently();
+  }
+
+  /// Refetches the newest page and adds any message we don't already have.
+  Future<void> _mergeNewestPage(Emitter<ChatState> emit) async {
+    final result = await getMessagesUseCase(_contractId, size: pageSize);
+    result.fold((_) {}, (latest) {
+      final current = state;
+      if (current is ChatLoaded) {
+        emit(current.copyWith(
+          messages: _mergeAppend(current.messages, _ascending(latest)),
+        ));
+      }
+    });
   }
 
   Future<void> _onMarkRead(

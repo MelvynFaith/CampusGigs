@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:eventsource/eventsource.dart';
+import 'package:dio/dio.dart';
 
 import '../constants/api_constants.dart';
 
@@ -11,7 +11,9 @@ enum SseEventType {
   milestoneAccepted,
   chatMessage,
   notification,
-  connectionFailure,
+
+  /// The stream is back after a gap, so events may have been missed.
+  reconnected,
   unknown,
 }
 
@@ -25,45 +27,37 @@ final class SseEvent {
   });
 }
 
+/// Listens to one server-sent event stream and reopens it when it closes, which
+/// the server does every few minutes. Runs on the app's [Dio], so an expired
+/// token is refreshed like for any other request.
 final class SseClient {
-  static const int maxReconnectAttempts = 5;
+  /// Longer than the server keeps a stream open, so silence means it is dead.
+  static const Duration _silenceLimit = Duration(seconds: 200);
 
+  final Dio _dio;
+  final Duration Function(int failures) _retryDelay;
   final StreamController<SseEvent> _controller =
       StreamController<SseEvent>.broadcast();
 
-  EventSource? _eventSource;
-  StreamSubscription<Event>? _subscription;
-  String? _path;
-  String? _jwt;
-  bool _isDisconnecting = false;
-  int _reconnectAttempts = 0;
+  CancelToken? _connection;
+
+  SseClient(this._dio, {Duration Function(int failures)? retryDelay})
+      : _retryDelay = retryDelay ?? _defaultRetryDelay;
 
   Stream<SseEvent> get stream => _controller.stream;
 
-  Future<void> connect(String taskId, String jwt) async {
-    await connectPath('/api/v1/tasks/$taskId/stream', jwt);
+  void connect(String taskId) {
+    _open('${ApiConstants.tasks}/$taskId/stream');
   }
 
   /// Connects to the per-user notification stream.
-  Future<void> connectNotifications(String jwt) async {
-    await connectPath('/api/v1/notifications/stream', jwt);
-  }
-
-  Future<void> connectPath(String path, String jwt) async {
-    disconnect();
-    _path = path;
-    _jwt = jwt;
-    _isDisconnecting = false;
-    _reconnectAttempts = 0;
-    await _openConnection();
+  void connectNotifications() {
+    _open('${ApiConstants.notifications}/stream');
   }
 
   void disconnect() {
-    _isDisconnecting = true;
-    _subscription?.cancel();
-    _subscription = null;
-    _eventSource?.client.close();
-    _eventSource = null;
+    _connection?.cancel();
+    _connection = null;
   }
 
   Future<void> dispose() async {
@@ -71,112 +65,108 @@ final class SseClient {
     await _controller.close();
   }
 
-  Future<void> _openConnection() async {
-    final path = _path;
-    final jwt = _jwt;
-    if (path == null || jwt == null || _isDisconnecting) {
-      return;
-    }
+  void _open(String path) {
+    disconnect();
+    final connection = CancelToken();
+    _connection = connection;
+    unawaited(_run(path, connection));
+  }
 
-    final url = Uri.parse(
-      '$baseUrl$path?token=$jwt',
-    );
-
-    try {
-      _eventSource = await EventSource.connect(url);
-      _subscription = _eventSource!.listen(
-        _handleEvent,
-        onError: _handleError,
-        onDone: _handleDone,
-        cancelOnError: true,
-      );
-      _reconnectAttempts = 0;
-    } on Object catch (error) {
-      _handleError(error);
+  Future<void> _run(String path, CancelToken connection) async {
+    var failures = 0;
+    var isFirstConnection = true;
+    while (!connection.isCancelled) {
+      try {
+        final response = await _dio.get<ResponseBody>(
+          path,
+          cancelToken: connection,
+          options: Options(
+            responseType: ResponseType.stream,
+            receiveTimeout: _silenceLimit,
+            headers: const {'Accept': 'text/event-stream'},
+          ),
+        );
+        failures = 0;
+        if (!isFirstConnection) {
+          _emit(
+            connection,
+            const SseEvent(type: SseEventType.reconnected, payload: {}),
+          );
+        }
+        isFirstConnection = false;
+        await _read(response.data!.stream, connection);
+      } on DioException catch (error) {
+        if (const [401, 403, 404].contains(error.response?.statusCode)) {
+          return;
+        }
+        failures++;
+      } on Object {
+        failures++;
+      }
+      if (!connection.isCancelled) {
+        await Future<void>.delayed(_retryDelay(failures));
+      }
     }
   }
 
-  void _handleEvent(Event event) {
-    final type = _typeFrom(event.event);
-    _controller.add(
-      SseEvent(
-        type: type,
-        payload: _payloadFrom(event.data),
-      ),
-    );
-  }
-
-  void _handleError(Object error) {
-    if (_isDisconnecting) {
-      return;
-    }
-
-    unawaited(_reconnect());
-  }
-
-  void _handleDone() {
-    if (_isDisconnecting) {
-      return;
-    }
-
-    unawaited(_reconnect());
-  }
-
-  Future<void> _reconnect() async {
-    if (_reconnectAttempts >= maxReconnectAttempts) {
-      _controller.add(
-        const SseEvent(
-          type: SseEventType.connectionFailure,
-          payload: {'message': 'SSE connection failed after 5 attempts'},
-        ),
-      );
-      return;
-    }
-
-    final delay = _backoffDelay(_reconnectAttempts);
-    _reconnectAttempts++;
-    await Future<void>.delayed(delay);
-
-    if (!_isDisconnecting) {
-      await _openConnection();
+  /// Events are blocks of "event:" and "data:" lines ending with a blank line.
+  Future<void> _read(Stream<List<int>> bytes, CancelToken connection) async {
+    String? name;
+    final data = <String>[];
+    await for (final line
+        in const LineSplitter().bind(utf8.decoder.bind(bytes))) {
+      if (connection.isCancelled) {
+        return;
+      }
+      if (line.isEmpty) {
+        if (data.isNotEmpty) {
+          _emit(
+            connection,
+            SseEvent(type: _typeFrom(name), payload: _payloadFrom(data)),
+          );
+        }
+        name = null;
+        data.clear();
+      } else if (line.startsWith('event:')) {
+        name = line.substring(6).trim();
+      } else if (line.startsWith('data:')) {
+        data.add(line.substring(5).trimLeft());
+      }
     }
   }
 
-  Duration _backoffDelay(int attemptIndex) {
-    return switch (attemptIndex) {
-      0 => const Duration(seconds: 3),
-      1 => const Duration(seconds: 6),
-      _ => const Duration(seconds: 12),
+  void _emit(CancelToken connection, SseEvent event) {
+    if (!connection.isCancelled && !_controller.isClosed) {
+      _controller.add(event);
+    }
+  }
+
+  static Duration _defaultRetryDelay(int failures) {
+    return switch (failures) {
+      0 => const Duration(seconds: 1),
+      1 => const Duration(seconds: 3),
+      2 => const Duration(seconds: 10),
+      _ => const Duration(seconds: 30),
     };
   }
 
-  SseEventType _typeFrom(String? eventName) {
-    // Backend emits hyphenated event names (e.g. `bid-submitted`); the
-    // underscore variants are kept for backward compatibility.
-    return switch (eventName) {
-      'bid-submitted' || 'bid_submitted' => SseEventType.bidSubmitted,
-      'task-status' ||
-      'task_status_changed' =>
-        SseEventType.taskStatusChanged,
-      'milestone-accepted' ||
-      'milestone_accepted' =>
-        SseEventType.milestoneAccepted,
+  SseEventType _typeFrom(String? name) {
+    return switch (name) {
+      'bid-submitted' => SseEventType.bidSubmitted,
+      'task-status' => SseEventType.taskStatusChanged,
+      'milestone-accepted' => SseEventType.milestoneAccepted,
       'chat-message' => SseEventType.chatMessage,
       'notification' => SseEventType.notification,
       _ => SseEventType.unknown,
     };
   }
 
-  Map<String, dynamic> _payloadFrom(String? data) {
-    if (data == null || data.isEmpty) {
+  Map<String, dynamic> _payloadFrom(List<String> data) {
+    try {
+      final decoded = jsonDecode(data.join('\n'));
+      return decoded is Map<String, dynamic> ? decoded : {'data': decoded};
+    } on FormatException {
       return const {};
     }
-
-    final decoded = jsonDecode(data);
-    if (decoded is Map<String, dynamic>) {
-      return decoded;
-    }
-
-    return {'data': decoded};
   }
 }
