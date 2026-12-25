@@ -57,23 +57,6 @@ final class ContractMilestoneAcceptRequested extends ContractEvent {
   List<Object> get props => [params];
 }
 
-final class ContractMilestoneDeliverRequested extends ContractEvent {
-  final String contractId;
-  final String milestoneId;
-  final String notes;
-  final String attachmentUrl;
-
-  const ContractMilestoneDeliverRequested({
-    required this.contractId,
-    required this.milestoneId,
-    required this.notes,
-    required this.attachmentUrl,
-  });
-
-  @override
-  List<Object> get props => [contractId, milestoneId, notes, attachmentUrl];
-}
-
 final class ContractMarkDeliveredWithNotesRequested extends ContractEvent {
   final String contractId;
   final String notes;

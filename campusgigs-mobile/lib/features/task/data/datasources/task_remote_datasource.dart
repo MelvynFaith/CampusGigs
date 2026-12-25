@@ -15,8 +15,6 @@ abstract interface class TaskRemoteDataSource {
   });
   Future<TaskModel> getTaskDetail(String taskId);
   Future<TaskModel> createTask(CreateTaskParams params);
-  Future<TaskModel> selectBid({required String taskId, required String bidId});
-  Future<TaskModel> cancelTask(String taskId);
 }
 
 final class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
@@ -92,25 +90,6 @@ final class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
     final response = await dioClient.post<Map<String, dynamic>>(
       ApiConstants.tasks,
       data: params.toJson(),
-    );
-    return TaskModel.fromJson(_payload(response.data));
-  }
-
-  @override
-  Future<TaskModel> selectBid({
-    required String taskId,
-    required String bidId,
-  }) async {
-    final response = await dioClient.post<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId/bids/$bidId/select',
-    );
-    return TaskModel.fromJson(_payload(response.data));
-  }
-
-  @override
-  Future<TaskModel> cancelTask(String taskId) async {
-    final response = await dioClient.post<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId/cancel',
     );
     return TaskModel.fromJson(_payload(response.data));
   }

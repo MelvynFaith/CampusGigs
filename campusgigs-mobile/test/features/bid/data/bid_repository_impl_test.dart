@@ -38,16 +38,22 @@ void main() {
       expect(result, right<Failure, BidEntity>(bid));
     });
 
-    test('shortlistBid_whenDioHasMappedFailure_thenReturnsFailure', () async {
+    test('submitBid_whenDioHasMappedFailure_thenReturnsFailure', () async {
       const failure = UnauthorizedFailure('Unauthorized');
-      when(() => remoteDataSource.shortlistBid('bid-1')).thenThrow(
+      const params = SubmitBidParams(
+        taskId: 'task-1',
+        amount: 120,
+        estimatedDays: 3,
+        proposal: 'I can help',
+      );
+      when(() => remoteDataSource.submitBid(params)).thenThrow(
         DioException(
-          requestOptions: RequestOptions(path: '/bids/bid-1/shortlist'),
+          requestOptions: RequestOptions(path: '/tasks/task-1/bids'),
           error: failure,
         ),
       );
 
-      final result = await repository.shortlistBid('bid-1');
+      final result = await repository.submitBid(params);
 
       expect(result, left<Failure, BidEntity>(failure));
     });

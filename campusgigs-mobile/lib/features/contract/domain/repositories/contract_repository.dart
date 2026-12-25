@@ -20,10 +20,4 @@ abstract interface class ContractRepository {
     required String contractId,
     required String milestoneId,
   });
-  Future<Either<Failure, ContractEntity>> deliverMilestone({
-    required String contractId,
-    required String milestoneId,
-    required String notes,
-    required String attachmentUrl,
-  });
 }

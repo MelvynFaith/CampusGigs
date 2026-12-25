@@ -24,7 +24,6 @@ import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/auth/presentation/bloc/auth_state.dart';
-import 'features/bid/application/usecases/shortlist_bid_usecase.dart';
 import 'features/bid/application/usecases/submit_bid_usecase.dart';
 import 'features/bid/data/datasources/bid_remote_datasource.dart';
 import 'features/bid/data/repositories/bid_repository_impl.dart';
@@ -66,7 +65,6 @@ import 'features/dispute/application/usecases/raise_dispute_usecase.dart';
 import 'features/dispute/application/usecases/resolve_dispute_usecase.dart';
 import 'features/dispute/application/usecases/submit_evidence_usecase.dart';
 import 'features/dispute/application/usecases/withdraw_dispute_usecase.dart';
-import 'features/contract/application/usecases/deliver_milestone_usecase.dart';
 import 'features/dispute/data/datasources/dispute_remote_datasource.dart';
 import 'features/dispute/data/repositories/dispute_repository_impl.dart';
 import 'features/dispute/domain/repositories/dispute_repository.dart';
@@ -79,11 +77,9 @@ import 'features/profile/data/repositories/wallet_repository_impl.dart';
 import 'features/profile/domain/repositories/profile_repository.dart';
 import 'features/profile/domain/repositories/wallet_repository.dart';
 import 'features/profile/presentation/bloc/profile_bloc.dart';
-import 'features/task/application/usecases/cancel_task_usecase.dart';
 import 'features/task/application/usecases/create_task_usecase.dart';
 import 'features/task/application/usecases/get_open_tasks_usecase.dart';
 import 'features/task/application/usecases/get_task_detail_usecase.dart';
-import 'features/task/application/usecases/select_bid_usecase.dart';
 import 'features/task/data/datasources/task_local_datasource.dart';
 import 'features/task/data/datasources/task_remote_datasource.dart';
 import 'features/task/data/repositories/task_repository_impl.dart';
@@ -196,16 +192,6 @@ void setupDi() {
       () => CreateTaskUseCase(GetIt.I<TaskRepository>()),
     );
   }
-  if (!GetIt.I.isRegistered<CancelTaskUseCase>()) {
-    GetIt.I.registerFactory<CancelTaskUseCase>(
-      () => CancelTaskUseCase(GetIt.I<TaskRepository>()),
-    );
-  }
-  if (!GetIt.I.isRegistered<SelectBidUseCase>()) {
-    GetIt.I.registerFactory<SelectBidUseCase>(
-      () => SelectBidUseCase(GetIt.I<TaskRepository>()),
-    );
-  }
   if (!GetIt.I.isRegistered<TaskBloc>()) {
     GetIt.I.registerFactory<TaskBloc>(
       () => TaskBloc(
@@ -231,16 +217,10 @@ void setupDi() {
       () => SubmitBidUseCase(GetIt.I<BidRepository>()),
     );
   }
-  if (!GetIt.I.isRegistered<ShortlistBidUseCase>()) {
-    GetIt.I.registerFactory<ShortlistBidUseCase>(
-      () => ShortlistBidUseCase(GetIt.I<BidRepository>()),
-    );
-  }
   if (!GetIt.I.isRegistered<BidBloc>()) {
     GetIt.I.registerFactory<BidBloc>(
       () => BidBloc(
         submitBidUseCase: GetIt.I<SubmitBidUseCase>(),
-        shortlistBidUseCase: GetIt.I<ShortlistBidUseCase>(),
       ),
     );
   }
@@ -287,11 +267,6 @@ void setupDi() {
       () => AcceptMilestoneUseCase(GetIt.I<ContractRepository>()),
     );
   }
-  if (!GetIt.I.isRegistered<DeliverMilestoneUseCase>()) {
-    GetIt.I.registerFactory<DeliverMilestoneUseCase>(
-      () => DeliverMilestoneUseCase(GetIt.I<ContractRepository>()),
-    );
-  }
   if (!GetIt.I.isRegistered<ContractBloc>()) {
     GetIt.I.registerFactory<ContractBloc>(
       () => ContractBloc(
@@ -300,7 +275,6 @@ void setupDi() {
         acceptDeliveryUseCase: GetIt.I<AcceptDeliveryUseCase>(),
         requestRevisionUseCase: GetIt.I<RequestRevisionUseCase>(),
         acceptMilestoneUseCase: GetIt.I<AcceptMilestoneUseCase>(),
-        deliverMilestoneUseCase: GetIt.I<DeliverMilestoneUseCase>(),
       ),
     );
   }
