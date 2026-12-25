@@ -5,6 +5,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -74,6 +75,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalState(IllegalStateException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), ErrorCode.INVALID_STATE_TRANSITION);
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConcurrentUpdate(
+            ConcurrencyFailureException exception) {
+        return error(
+                HttpStatus.CONFLICT,
+                "This was just changed by someone else. Refresh and try again.",
+                ErrorCode.CONFLICT);
     }
 
     @ExceptionHandler(Exception.class)

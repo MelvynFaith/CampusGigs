@@ -2,6 +2,7 @@ package com.campusgigs.repository;
 
 import com.campusgigs.domain.Contract;
 import com.campusgigs.domain.enums.TaskStatus;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
@@ -11,10 +12,17 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ContractRepository extends JpaRepository<Contract, UUID> {
+
+    // Lock before reading anything else about the contract, so the state that is
+    // checked is the state that is changed.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Contract c WHERE c.id = :id")
+    Optional<Contract> findByIdForUpdate(@Param("id") UUID id);
 
     Optional<Contract> findByTask_Id(UUID taskId);
 
