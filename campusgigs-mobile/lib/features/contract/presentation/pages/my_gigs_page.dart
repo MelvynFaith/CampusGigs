@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../contract/domain/entities/milestone_entity.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/escrow_progress_bar.dart';
 import '../../../shared/widgets/status_badge.dart';
