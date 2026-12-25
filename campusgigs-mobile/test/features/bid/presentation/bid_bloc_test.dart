@@ -1,5 +1,4 @@
 import 'package:campusgigs_mobile/core/error/failures.dart';
-import 'package:campusgigs_mobile/features/bid/application/usecases/shortlist_bid_usecase.dart';
 import 'package:campusgigs_mobile/features/bid/application/usecases/submit_bid_usecase.dart';
 import 'package:campusgigs_mobile/features/bid/domain/entities/bid_entity.dart';
 import 'package:campusgigs_mobile/features/bid/domain/repositories/bid_repository.dart';
@@ -21,7 +20,6 @@ void main() {
       repository = _MockBidRepository();
       bloc = BidBloc(
         submitBidUseCase: SubmitBidUseCase(repository),
-        shortlistBidUseCase: ShortlistBidUseCase(repository),
       );
     });
 
@@ -48,9 +46,15 @@ void main() {
       await states;
     });
 
-    test('shortlistBid_whenFailure_thenEmitsFailure', () async {
+    test('submitBid_whenFailure_thenEmitsFailure', () async {
       const failure = UnauthorizedFailure('Unauthorized');
-      when(() => repository.shortlistBid('bid-1'))
+      const params = SubmitBidParams(
+        taskId: 'task-1',
+        amount: 120,
+        estimatedDays: 3,
+        proposal: 'I can help',
+      );
+      when(() => repository.submitBid(params))
           .thenAnswer((_) async => left(failure));
 
       final states = expectLater(
@@ -58,7 +62,7 @@ void main() {
         emitsInOrder([const BidLoading(), const BidFailure(failure)]),
       );
 
-      bloc.add(const BidShortlistRequested('bid-1'));
+      bloc.add(const BidSubmitRequested(params));
 
       await states;
     });

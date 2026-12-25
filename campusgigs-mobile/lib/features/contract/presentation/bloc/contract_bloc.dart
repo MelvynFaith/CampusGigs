@@ -5,7 +5,6 @@ import '../../application/usecases/accept_milestone_usecase.dart';
 import '../../application/usecases/get_contract_usecase.dart';
 import '../../application/usecases/mark_delivered_usecase.dart';
 import '../../application/usecases/request_revision_usecase.dart';
-import '../../application/usecases/deliver_milestone_usecase.dart';
 import '../../domain/entities/contract_entity.dart';
 import 'contract_event.dart';
 import 'contract_state.dart';
@@ -16,7 +15,6 @@ final class ContractBloc extends Bloc<ContractEvent, ContractState> {
   final AcceptDeliveryUseCase acceptDeliveryUseCase;
   final RequestRevisionUseCase requestRevisionUseCase;
   final AcceptMilestoneUseCase acceptMilestoneUseCase;
-  final DeliverMilestoneUseCase deliverMilestoneUseCase;
 
   ContractBloc({
     required this.getContractUseCase,
@@ -24,14 +22,12 @@ final class ContractBloc extends Bloc<ContractEvent, ContractState> {
     required this.acceptDeliveryUseCase,
     required this.requestRevisionUseCase,
     required this.acceptMilestoneUseCase,
-    required this.deliverMilestoneUseCase,
   }) : super(const ContractInitial()) {
     on<ContractLoadRequested>(_onLoadRequested);
     on<ContractMarkDeliveredRequested>(_onMarkDeliveredRequested);
     on<ContractAcceptDeliveryRequested>(_onAcceptDeliveryRequested);
     on<ContractRevisionRequested>(_onRevisionRequested);
     on<ContractMilestoneAcceptRequested>(_onMilestoneAcceptRequested);
-    on<ContractMilestoneDeliverRequested>(_onMilestoneDeliverRequested);
     on<ContractMarkDeliveredWithNotesRequested>(_onMarkDeliveredWithNotes);
   }
 
@@ -98,21 +94,6 @@ final class ContractBloc extends Bloc<ContractEvent, ContractState> {
     refreshed.fold(
       (failure) => emit(ContractFailure(failure)),
       (updatedContract) => emit(ContractSuccess(updatedContract)),
-    );
-  }
-
-  Future<void> _onMilestoneDeliverRequested(
-    ContractMilestoneDeliverRequested event,
-    Emitter<ContractState> emit,
-  ) async {
-    await _emitMutation(
-      emit,
-      deliverMilestoneUseCase(DeliverMilestoneParams(
-        contractId: event.contractId,
-        milestoneId: event.milestoneId,
-        notes: event.notes,
-        attachmentUrl: event.attachmentUrl,
-      )),
     );
   }
 

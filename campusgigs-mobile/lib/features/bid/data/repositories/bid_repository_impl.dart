@@ -20,15 +20,6 @@ final class BidRepositoryImpl implements BidRepository {
     }
   }
 
-  @override
-  Future<Either<Failure, BidEntity>> shortlistBid(String bidId) async {
-    try {
-      return right(await remoteDataSource.shortlistBid(bidId));
-    } on DioException catch (error) {
-      return left(_failureFrom(error));
-    }
-  }
-
   Failure _failureFrom(DioException error) {
     final mapped = error.error;
     if (mapped is Failure) {

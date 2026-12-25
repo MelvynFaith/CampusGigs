@@ -18,11 +18,3 @@ final class BidSubmitRequested extends BidEvent {
   List<Object> get props => [params];
 }
 
-final class BidShortlistRequested extends BidEvent {
-  final String bidId;
-
-  const BidShortlistRequested(this.bidId);
-
-  @override
-  List<Object> get props => [bidId];
-}

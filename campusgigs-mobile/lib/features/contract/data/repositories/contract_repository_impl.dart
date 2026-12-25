@@ -75,23 +75,6 @@ final class ContractRepositoryImpl implements ContractRepository {
     );
   }
 
-  @override
-  Future<Either<Failure, ContractEntity>> deliverMilestone({
-    required String contractId,
-    required String milestoneId,
-    required String notes,
-    required String attachmentUrl,
-  }) {
-    return _mutate(
-      () => remoteDataSource.deliverMilestone(
-        contractId: contractId,
-        milestoneId: milestoneId,
-        notes: notes,
-        attachmentUrl: attachmentUrl,
-      ),
-    );
-  }
-
   Future<Either<Failure, ContractEntity>> _mutate(
     Future<dynamic> Function() request,
   ) async {

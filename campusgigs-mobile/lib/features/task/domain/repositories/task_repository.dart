@@ -45,13 +45,6 @@ abstract interface class TaskRepository {
   Future<Either<Failure, TaskEntity>> getTaskDetail(String taskId);
 
   Future<Either<Failure, TaskEntity>> createTask(CreateTaskParams params);
-
-  Future<Either<Failure, TaskEntity>> selectBid({
-    required String taskId,
-    required String bidId,
-  });
-
-  Future<Either<Failure, TaskEntity>> cancelTask(String taskId);
 }
 
 final class CreateTaskParams {

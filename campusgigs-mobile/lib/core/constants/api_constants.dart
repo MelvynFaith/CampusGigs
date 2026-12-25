@@ -15,10 +15,8 @@ abstract final class ApiConstants {
   static const String me = '$apiVersion/users/me';
   static const String admin = '$apiVersion/admin';
   static const String tasks = '$apiVersion/tasks';
-  static const String bids = '$apiVersion/bids';
   static const String contracts = '$apiVersion/contracts';
   static const String disputes = '$apiVersion/disputes';
-  static const String profiles = '$apiVersion/profiles';
   static const String wallets = '$apiVersion/wallets';
   static const String notifications = '$apiVersion/notifications';
 }

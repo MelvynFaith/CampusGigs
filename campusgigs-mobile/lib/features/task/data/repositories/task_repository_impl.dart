@@ -99,28 +99,6 @@ final class TaskRepositoryImpl implements TaskRepository {
     }
   }
 
-  @override
-  Future<Either<Failure, TaskEntity>> selectBid({
-    required String taskId,
-    required String bidId,
-  }) async {
-    try {
-      return right(
-          await remoteDataSource.selectBid(taskId: taskId, bidId: bidId));
-    } on DioException catch (error) {
-      return left(_failureFrom(error));
-    }
-  }
-
-  @override
-  Future<Either<Failure, TaskEntity>> cancelTask(String taskId) async {
-    try {
-      return right(await remoteDataSource.cancelTask(taskId));
-    } on DioException catch (error) {
-      return left(_failureFrom(error));
-    }
-  }
-
   Failure _failureFrom(DioException error) {
     final mapped = error.error;
     if (mapped is Failure) {
