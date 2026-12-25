@@ -59,4 +59,29 @@ void main() {
 
     expect(accepted?.id, 'm2');
   });
+
+  testWidgets('freelancer can deliver only the next milestone', (tester) async {
+    MilestoneEntity? delivered;
+    const pending = MilestoneStatus.pending;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MilestoneTrackerWidget(
+            milestones: const [
+              MilestoneEntity(
+                  id: 'm1', index: 1, title: 'A', percentage: 50, status: pending),
+              MilestoneEntity(
+                  id: 'm2', index: 2, title: 'B', percentage: 50, status: pending),
+            ],
+            onDeliverMilestone: (milestone) => delivered = milestone,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Deliver milestone'));
+
+    expect(delivered?.id, 'm1');
+  });
 }

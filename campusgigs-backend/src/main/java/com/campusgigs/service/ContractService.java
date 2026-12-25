@@ -131,7 +131,6 @@ public class ContractService {
         persistDeliveryAttachments(contractId, proofFiles);
 
         if (contract.isMilestoneBased()) {
-            assertMilestonesNotFrozen(contract);
             Milestone milestone = currentDeliverableMilestone(contract);
             milestone.transitionTo(MilestoneStatus.DELIVERED);
             milestoneRepository.save(milestone);
@@ -175,9 +174,13 @@ public class ContractService {
     public ContractResponse requestRevision(UUID contractId, RevisionRequest request) {
         Contract contract = lockContract(contractId);
         authProxy.requireContractClient(contractId);
-        requireStatus(contract, TaskStatus.PENDING_REVIEW);
+        TaskStatus oldStatus = contract.getStatus();
+        Milestone milestone = null;
         if (contract.isMilestoneBased()) {
-            assertMilestonesNotFrozen(contract);
+            requireMilestoneReviewable(contract);
+            milestone = currentDeliveredMilestone(contract);
+        } else {
+            requireStatus(contract, TaskStatus.PENDING_REVIEW);
         }
 
         if (contract.getRemainingRevisions() == 0) {
@@ -189,16 +192,14 @@ public class ContractService {
             return response(contract, milestones(contract));
         }
 
-        if (contract.isMilestoneBased()) {
-            currentDeliveredMilestone(contract)
-                    .transitionTo(MilestoneStatus.REVISION_REQUESTED);
+        if (milestone != null) {
+            milestone.transitionTo(MilestoneStatus.REVISION_REQUESTED);
+            milestoneRepository.save(milestone);
         }
         contract.decrementRevisions();
         transitionContractAndTask(contract, TaskStatus.IN_PROGRESS);
-        eventPublisher.publishStatusChanged(
-                contract,
-                TaskStatus.PENDING_REVIEW,
-                TaskStatus.IN_PROGRESS);
+        eventPublisher.publishStatusChanged(contract, oldStatus, TaskStatus.IN_PROGRESS);
+        eventPublisher.publishRevisionRequested(contract, request.reason());
         return response(contract, milestones(contract));
     }
 
@@ -207,7 +208,7 @@ public class ContractService {
     public ContractResponse acceptMilestone(UUID contractId, UUID milestoneId) {
         Contract contract = lockContract(contractId);
         authProxy.requireContractClient(contractId);
-        assertMilestonesNotFrozen(contract);
+        requireMilestoneReviewable(contract);
         Milestone milestone = milestoneRepository.findById(milestoneId)
                 .orElseThrow(() -> new ResourceNotFoundException("Milestone not found"));
         if (!milestone.getContract().getId().equals(contractId)) {
@@ -238,11 +239,13 @@ public class ContractService {
                     oldStatus,
                     TaskStatus.COMPLETED);
         } else {
-            transitionContractAndTask(contract, TaskStatus.IN_PROGRESS);
-            eventPublisher.publishStatusChanged(
-                    contract,
-                    oldStatus,
-                    TaskStatus.IN_PROGRESS);
+            // Stays in review while other delivered milestones still wait for the
+            // client and the freelancer has nothing left to deliver.
+            TaskStatus newStatus = hasDeliverableMilestone(contract)
+                    ? TaskStatus.IN_PROGRESS
+                    : TaskStatus.PENDING_REVIEW;
+            transitionContractAndTask(contract, newStatus);
+            eventPublisher.publishStatusChanged(contract, oldStatus, newStatus);
         }
         return response(contract, milestones(contract));
     }
@@ -305,9 +308,11 @@ public class ContractService {
         }
     }
 
-    private void assertMilestonesNotFrozen(Contract contract) {
-        if (contract.getStatus() == TaskStatus.DISPUTED
-                || contract.getStatus() == TaskStatus.AUTO_DISPUTED) {
+    // Milestones are reviewed one by one, so the contract can still be
+    // IN_PROGRESS with later milestones to deliver.
+    private void requireMilestoneReviewable(Contract contract) {
+        if (contract.getStatus() != TaskStatus.IN_PROGRESS
+                && contract.getStatus() != TaskStatus.PENDING_REVIEW) {
             throw new InvalidStateTransitionException(
                     "Milestones are frozen while contract is in "
                             + contract.getStatus() + " state");

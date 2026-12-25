@@ -13,7 +13,7 @@ abstract interface class ContractRemoteDataSource {
     List<AttachmentUpload> files,
   });
   Future<ContractModel> acceptDelivery(String contractId);
-  Future<ContractModel> requestRevision(String contractId);
+  Future<ContractModel> requestRevision(String contractId, String reason);
   Future<ContractModel> acceptMilestone({
     required String contractId,
     required String milestoneId,
@@ -70,10 +70,13 @@ final class ContractRemoteDataSourceImpl implements ContractRemoteDataSource {
   }
 
   @override
-  Future<ContractModel> requestRevision(String contractId) async {
+  Future<ContractModel> requestRevision(
+    String contractId,
+    String reason,
+  ) async {
     final response = await dioClient.put<Map<String, dynamic>>(
       '${ApiConstants.contracts}/$contractId/revision',
-      data: {'reason': 'Revision requested'},
+      data: {'reason': reason},
     );
     return ContractModel.fromJson(_payload(response.data));
   }

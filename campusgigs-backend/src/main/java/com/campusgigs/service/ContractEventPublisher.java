@@ -12,6 +12,7 @@ import com.campusgigs.service.event.ContractStatusChangedEvent;
 import com.campusgigs.service.event.DisputeRaisedEvent;
 import com.campusgigs.service.event.MilestoneAcceptedEvent;
 import com.campusgigs.service.event.RevisionLimitReachedEvent;
+import com.campusgigs.service.event.RevisionRequestedEvent;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,10 @@ public class ContractEventPublisher {
                 this,
                 contract,
                 milestone));
+    }
+
+    public void publishRevisionRequested(Contract contract, String reason) {
+        eventPublisher.publishEvent(new RevisionRequestedEvent(this, contract, reason));
     }
 
     public void publishDisputeRaised(Dispute dispute) {

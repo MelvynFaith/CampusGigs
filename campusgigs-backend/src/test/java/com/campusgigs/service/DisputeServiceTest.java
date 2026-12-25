@@ -24,6 +24,7 @@ import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.DisputeEvidenceAttachmentRepository;
 import com.campusgigs.repository.DisputeEvidenceRepository;
 import com.campusgigs.repository.DisputeRepository;
+import com.campusgigs.repository.MilestoneRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
 import com.campusgigs.security.ResourceAccessPolicy;
@@ -58,6 +59,9 @@ class DisputeServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private MilestoneRepository milestoneRepository;
 
     @Mock
     private EscrowFacade escrowFacade;

@@ -10,7 +10,7 @@ enum MilestoneStepState { done, active, pending }
 /// circle: done → lime + check, active → ink + index, pending → paper + line
 /// border + muted index. The connector below is `limeDeep` when this step is
 /// released (done), else `line`. The active step reveals Accept/Release +
-/// Request-revision actions. Each step shows its escrow slice via [MoneyText].
+/// Request-revision actions; the next step to work on reveals Deliver. Each step shows its escrow slice via [MoneyText].
 final class MilestoneStep extends StatelessWidget {
   final int index;
   final String title;
@@ -26,6 +26,7 @@ final class MilestoneStep extends StatelessWidget {
   final bool last;
   final VoidCallback? onAccept;
   final VoidCallback? onRequestRevision;
+  final VoidCallback? onDeliver;
 
   const MilestoneStep({
     required this.index,
@@ -36,6 +37,7 @@ final class MilestoneStep extends StatelessWidget {
     this.last = false,
     this.onAccept,
     this.onRequestRevision,
+    this.onDeliver,
     super.key,
   });
 
@@ -132,6 +134,15 @@ final class MilestoneStep extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   _statusChip(done, active),
+                  if (onDeliver != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: CgButton.lime(
+                        label: 'Deliver milestone',
+                        small: true,
+                        onPressed: onDeliver,
+                      ),
+                    ),
                   if (active && (onAccept != null || onRequestRevision != null))
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -144,14 +155,16 @@ final class MilestoneStep extends StatelessWidget {
                               onPressed: onAccept,
                             ),
                           ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: CgButton.ghost(
-                              label: 'Request revision',
-                              small: true,
-                              onPressed: onRequestRevision,
+                          if (onRequestRevision != null) ...[
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: CgButton.ghost(
+                                label: 'Request revision',
+                                small: true,
+                                onPressed: onRequestRevision,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

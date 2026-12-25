@@ -53,8 +53,13 @@ final class ContractRepositoryImpl implements ContractRepository {
   }
 
   @override
-  Future<Either<Failure, ContractEntity>> requestRevision(String contractId) {
-    return _mutate(() => remoteDataSource.requestRevision(contractId));
+  Future<Either<Failure, ContractEntity>> requestRevision(
+    String contractId,
+    String reason,
+  ) {
+    return _mutate(
+      () => remoteDataSource.requestRevision(contractId, reason),
+    );
   }
 
   @override

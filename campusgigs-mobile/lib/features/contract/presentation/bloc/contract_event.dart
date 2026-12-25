@@ -40,10 +40,12 @@ final class ContractAcceptDeliveryRequested extends ContractEvent {
 final class ContractRevisionRequested extends ContractEvent {
   final String contractId;
 
-  const ContractRevisionRequested(this.contractId);
+  final String reason;
+
+  const ContractRevisionRequested(this.contractId, this.reason);
 
   @override
-  List<Object> get props => [contractId];
+  List<Object> get props => [contractId, reason];
 }
 
 final class ContractMilestoneAcceptRequested extends ContractEvent {
