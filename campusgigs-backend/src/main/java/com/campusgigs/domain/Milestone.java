@@ -48,7 +48,7 @@ public class Milestone {
     private int percentage;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, columnDefinition = "milestone_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "text")
     private MilestoneStatus status = MilestoneStatus.PENDING;
 
     @Column(name = "due_date")

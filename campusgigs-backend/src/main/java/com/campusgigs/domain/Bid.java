@@ -51,7 +51,7 @@ public class Bid {
     private int estimatedDays;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, columnDefinition = "bid_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "text")
     private BidStatus status = BidStatus.SUBMITTED;
 
     @Column(name = "bid_score", nullable = false, precision = 6, scale = 5)
