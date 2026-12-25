@@ -49,7 +49,7 @@ public class Task {
     private String category;
 
     @Type(ListArrayType.class)
-    @Column(name = "skill_tags", columnDefinition = "text[]")
+    @Column(name = "skill_tags", columnDefinition = "_text")
     private List<String> skillTags = new ArrayList<>();
 
     @Column(name = "budget_min", nullable = false, precision = 15, scale = 2)
@@ -72,11 +72,11 @@ public class Task {
     private List<MilestoneTemplateData> milestoneTemplates = new ArrayList<>();
 
     @Type(ListArrayType.class)
-    @Column(name = "attachment_urls", columnDefinition = "text[]")
+    @Column(name = "attachment_urls", columnDefinition = "_text")
     private List<String> attachmentUrls = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, columnDefinition = "task_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "text")
     private TaskStatus status = TaskStatus.OPEN;
 
     @Enumerated(EnumType.STRING)

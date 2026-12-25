@@ -1,6 +1,10 @@
 spring:
   application:
     name: campusgigs-backend
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -14,8 +18,21 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
 management:
   endpoints:
     web:
       exposure:
         include: health,metrics
+
+jwt:
+  secret: ${JWT_SECRET}
+  access-expiry-ms: ${JWT_ACCESS_EXPIRY_MS:900000}
+  refresh-expiry-ms: ${JWT_REFRESH_EXPIRY_MS:604800000}
+
+admin:
+  email: ${ADMIN_EMAIL:}
+  password: ${ADMIN_PASSWORD:}

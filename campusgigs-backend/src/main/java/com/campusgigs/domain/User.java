@@ -50,7 +50,7 @@ public class User {
     private String profilePictureUrl;
 
     @Type(ListArrayType.class)
-    @Column(name = "skill_tags", columnDefinition = "text[]")
+    @Column(name = "skill_tags", columnDefinition = "_text")
     private List<String> skillTags = new ArrayList<>();
 
     @Column(name = "reputation_score", nullable = false, precision = 4, scale = 2)
