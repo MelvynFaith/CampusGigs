@@ -4,6 +4,7 @@ import com.campusgigs.domain.Contract;
 import com.campusgigs.domain.Dispute;
 import com.campusgigs.domain.User;
 import com.campusgigs.domain.enums.RoleName;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
@@ -41,7 +42,7 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
     @Transactional(readOnly = true)
     public void requireAdmin() {
         if (!hasRole(currentUser(), RoleName.ROLE_ADMIN)) {
-            throw new UnauthorizedException("Admin role required");
+            throw new ForbiddenException("Admin role required");
         }
     }
 
@@ -51,7 +52,7 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
         User user = currentUser();
         Contract contract = contract(contractId);
         if (!isClient(contract, user.getId()) && !isFreelancer(contract, user.getId()) && !hasRole(user, RoleName.ROLE_ADMIN)) {
-            throw new UnauthorizedException("User is not authorized for this contract");
+            throw new ForbiddenException("User is not authorized for this contract");
         }
     }
 
@@ -61,7 +62,7 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
         User user = currentUser();
         Contract contract = contract(contractId);
         if (!isClient(contract, user.getId())) {
-            throw new UnauthorizedException("Client ownership required");
+            throw new ForbiddenException("Client ownership required");
         }
     }
 
@@ -71,7 +72,7 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
         User user = currentUser();
         Contract contract = contract(contractId);
         if (!isFreelancer(contract, user.getId())) {
-            throw new UnauthorizedException("Freelancer ownership required");
+            throw new ForbiddenException("Freelancer ownership required");
         }
     }
 
@@ -85,7 +86,7 @@ public class RepositoryAuthorizationProxy implements ResourceAccessPolicy {
         if (!isClient(contract, user.getId())
                 && !isFreelancer(contract, user.getId())
                 && !hasRole(user, RoleName.ROLE_ADMIN)) {
-            throw new UnauthorizedException("User is not authorized for this dispute");
+            throw new ForbiddenException("User is not authorized for this dispute");
         }
     }
 

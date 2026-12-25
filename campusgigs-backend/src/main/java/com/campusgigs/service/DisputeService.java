@@ -12,9 +12,9 @@ import com.campusgigs.dto.request.DisputeResolutionRequest;
 import com.campusgigs.dto.response.DisputeResponse;
 import com.campusgigs.dto.response.EvidenceAttachmentResponse;
 import com.campusgigs.dto.response.EvidenceResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.DisputeEvidenceAttachmentMeta;
 import com.campusgigs.repository.DisputeEvidenceAttachmentRepository;
@@ -275,10 +275,10 @@ public class DisputeService {
     public DisputeResponse withdrawDispute(UUID disputeId) {
         Dispute dispute = lockDispute(disputeId);
         if (SYSTEM_ADMIN_UUID.equals(dispute.getRaisedByUserId())) {
-            throw new UnauthorizedException("Auto-raised disputes cannot be withdrawn");
+            throw new ForbiddenException("Auto-raised disputes cannot be withdrawn");
         }
         if (!dispute.getRaisedByUserId().equals(authProxy.currentUserId())) {
-            throw new UnauthorizedException(
+            throw new ForbiddenException(
                     "Only the party who raised the dispute can withdraw it");
         }
         if (dispute.getStatus() != DisputeStatus.RAISED

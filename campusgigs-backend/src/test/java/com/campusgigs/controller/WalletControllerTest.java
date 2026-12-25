@@ -22,9 +22,9 @@ class WalletControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void getMyWallet_whenUnauthenticated_returnsForbidden() throws Exception {
+    void getMyWallet_whenUnauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/wallets/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

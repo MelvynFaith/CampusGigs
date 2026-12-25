@@ -27,9 +27,9 @@ class TaskControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void getOpenTasks_whenUnauthenticated_returnsForbidden() throws Exception {
+    void getOpenTasks_whenUnauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/tasks"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
