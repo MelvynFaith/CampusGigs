@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../domain/entities/dispute_context.dart';
 import '../../domain/entities/dispute_entity.dart';
 import '../../domain/repositories/dispute_repository.dart';
 import '../datasources/dispute_remote_datasource.dart';
@@ -79,6 +80,36 @@ final class DisputeRepositoryImpl implements DisputeRepository {
           : right(disputes.first);
     } on DioException catch (error) {
       return left(_failureFrom(error));
+    }
+  }
+
+  @override
+  Future<DisputeContext> getContext(DisputeEntity dispute) async {
+    final contract = await _optional(
+      () => remoteDataSource.getContract(dispute.contractId),
+    );
+    final task = contract == null
+        ? null
+        : await _optional(() => remoteDataSource.getTask(contract.taskId));
+    final userIds = <String>{
+      dispute.raisedByUserId,
+      if (contract != null) ...[contract.clientId, contract.freelancerId],
+    }..removeWhere((id) => id.isEmpty || id == systemAdminUuid);
+    final users = await Future.wait(
+      userIds.map((id) => _optional(() => remoteDataSource.getUser(id))),
+    );
+    return DisputeContext(
+      contract: contract,
+      task: task,
+      usersById: {for (final user in users.nonNulls) user.id: user},
+    );
+  }
+
+  Future<T?> _optional<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on DioException {
+      return null;
     }
   }
 

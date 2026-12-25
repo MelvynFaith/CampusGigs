@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/attachments/attachment_upload.dart';
 import '../../../../core/error/failures.dart';
+import '../entities/dispute_context.dart';
 import '../entities/dispute_entity.dart';
 
 abstract interface class DisputeRepository {
@@ -11,6 +12,7 @@ abstract interface class DisputeRepository {
   Future<Either<Failure, DisputeEntity>> getDisputeForContract(
     String contractId,
   );
+  Future<DisputeContext> getContext(DisputeEntity dispute);
   Future<Either<Failure, DisputeEntity>> raiseDispute(
       RaiseDisputeParams params);
   Future<Either<Failure, DisputeEntity>> submitEvidence(
