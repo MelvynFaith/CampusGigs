@@ -4,8 +4,8 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/milestone_entity.dart';
 
 /// Vertical milestone timeline (design §5). Maps each milestone to a
-/// [MilestoneStep]; the active (delivered) step reveals deliver/accept actions
-/// depending on which callbacks are wired (freelancer delivers, client accepts).
+/// [MilestoneStep] and offers only the action the backend will take next: it
+/// always works on the first deliverable or first delivered milestone.
 final class MilestoneTrackerWidget extends StatelessWidget {
   final List<MilestoneEntity> milestones;
 
@@ -14,12 +14,14 @@ final class MilestoneTrackerWidget extends StatelessWidget {
   final double? escrowTotal;
   final void Function(MilestoneEntity)? onAcceptMilestone;
   final void Function(MilestoneEntity)? onDeliverMilestone;
+  final VoidCallback? onRequestRevision;
 
   const MilestoneTrackerWidget({
     required this.milestones,
     this.escrowTotal,
     this.onAcceptMilestone,
     this.onDeliverMilestone,
+    this.onRequestRevision,
     super.key,
   });
 
@@ -40,9 +42,10 @@ final class MilestoneTrackerWidget extends StatelessWidget {
   }
 
   Widget _step(MilestoneEntity m, bool last) {
-    final canDeliver = (m.status == MilestoneStatus.pending ||
-            m.status == MilestoneStatus.revisionRequested) &&
-        onDeliverMilestone != null;
+    final canDeliver =
+        onDeliverMilestone != null && identical(m, _first(_isDeliverable));
+    final canRevise =
+        onRequestRevision != null && identical(m, _first(_isDelivered));
     final canAccept =
         m.status == MilestoneStatus.delivered && onAcceptMilestone != null;
 
@@ -63,8 +66,22 @@ final class MilestoneTrackerWidget extends StatelessWidget {
       state: state,
       last: last,
       onAccept: canAccept ? () => onAcceptMilestone!(m) : null,
-      onRequestRevision:
-          canDeliver ? () => onDeliverMilestone!(m) : null,
+      onRequestRevision: canRevise ? onRequestRevision : null,
+      onDeliver: canDeliver ? () => onDeliverMilestone!(m) : null,
     );
+  }
+
+  static bool _isDeliverable(MilestoneEntity m) =>
+      m.status == MilestoneStatus.pending ||
+      m.status == MilestoneStatus.revisionRequested;
+
+  static bool _isDelivered(MilestoneEntity m) =>
+      m.status == MilestoneStatus.delivered;
+
+  MilestoneEntity? _first(bool Function(MilestoneEntity) test) {
+    for (final milestone in milestones) {
+      if (test(milestone)) return milestone;
+    }
+    return null;
   }
 }

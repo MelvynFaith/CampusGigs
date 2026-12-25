@@ -9,7 +9,10 @@ final class RequestRevisionUseCase {
 
   const RequestRevisionUseCase(this.repository);
 
-  Future<Either<Failure, ContractEntity>> call(String contractId) {
-    return repository.requestRevision(contractId);
+  Future<Either<Failure, ContractEntity>> call(
+    String contractId,
+    String reason,
+  ) {
+    return repository.requestRevision(contractId, reason);
   }
 }
