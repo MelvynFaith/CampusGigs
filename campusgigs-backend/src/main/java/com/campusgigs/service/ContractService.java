@@ -36,6 +36,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class ContractService {
 
+    private static final String REVISION_LIMIT_REASON =
+            "No revisions left, dispute raised automatically. Client asked for: ";
+
     private final ContractRepository contractRepository;
     private final TaskRepository taskRepository;
     private final BidRepository bidRepository;
@@ -43,6 +46,7 @@ public class ContractService {
     private final EscrowLockRepository escrowLockRepository;
     private final ResourceAccessPolicy authProxy;
     private final EscrowFacade escrowFacade;
+    private final DisputeService disputeService;
     private final ContractEventPublisher eventPublisher;
     private final ContractDeliveryAttachmentRepository deliveryAttachmentRepository;
 
@@ -54,6 +58,7 @@ public class ContractService {
             EscrowLockRepository escrowLockRepository,
             ResourceAccessPolicy authProxy,
             EscrowFacade escrowFacade,
+            DisputeService disputeService,
             ContractEventPublisher eventPublisher,
             ContractDeliveryAttachmentRepository deliveryAttachmentRepository) {
         this.contractRepository = contractRepository;
@@ -63,6 +68,7 @@ public class ContractService {
         this.escrowLockRepository = escrowLockRepository;
         this.authProxy = authProxy;
         this.escrowFacade = escrowFacade;
+        this.disputeService = disputeService;
         this.eventPublisher = eventPublisher;
         this.deliveryAttachmentRepository = deliveryAttachmentRepository;
     }
@@ -175,8 +181,11 @@ public class ContractService {
         }
 
         if (contract.getRemainingRevisions() == 0) {
-            transitionContractAndTask(contract, TaskStatus.DISPUTED);
             eventPublisher.publishRevisionLimitReached(contract);
+            disputeService.raiseDispute(
+                    contractId,
+                    contract.getClient().getId(),
+                    REVISION_LIMIT_REASON + request.reason());
             return response(contract, milestones(contract));
         }
 
