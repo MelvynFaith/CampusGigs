@@ -6,6 +6,7 @@ import com.campusgigs.domain.Milestone;
 import com.campusgigs.domain.Wallet;
 import com.campusgigs.domain.enums.EscrowStatus;
 import com.campusgigs.exception.InsufficientFundsException;
+import com.campusgigs.exception.InvalidRequestException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
@@ -139,7 +140,7 @@ public class EscrowFacade {
         if (freelancerAmount == null
                 || freelancerAmount.compareTo(BigDecimal.ZERO) < 0
                 || freelancerAmount.compareTo(remainingAmount) > 0) {
-            throw new IllegalArgumentException(
+            throw new InvalidRequestException(
                     "Freelancer settlement amount must be between zero and escrow remaining amount");
         }
 

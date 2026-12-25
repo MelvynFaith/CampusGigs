@@ -47,11 +47,10 @@ public class ChatController {
     @GetMapping("/{contractId}/messages")
     public ResponseEntity<ApiResponse<List<ChatMessageResponse>>> getMessages(
             @PathVariable UUID contractId,
-            @RequestParam(name = "before", required = false) String before,
+            @RequestParam(name = "before", required = false) Instant before,
             @RequestParam(name = "size", required = false) Integer size) {
-        Instant cursor = (before == null || before.isBlank()) ? null : Instant.parse(before);
         List<ChatMessageResponse> messages =
-                chatService.getMessages(contractId, cursor, size);
+                chatService.getMessages(contractId, before, size);
         return ResponseEntity.ok(ApiResponse.ok(messages, "Messages retrieved"));
     }
 

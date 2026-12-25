@@ -28,7 +28,7 @@ public class SseEmitterService {
                 .add(new TaskSubscriber(userId, emitter));
 
         emitter.onCompletion(() -> removeEmitter(taskId, emitter));
-        emitter.onTimeout(() -> removeEmitter(taskId, emitter));
+        emitter.onTimeout(emitter::complete);
         emitter.onError(error -> removeEmitter(taskId, emitter));
         return emitter;
     }
@@ -39,7 +39,7 @@ public class SseEmitterService {
                 .add(emitter);
 
         emitter.onCompletion(() -> removeUserEmitter(userId, emitter));
-        emitter.onTimeout(() -> removeUserEmitter(userId, emitter));
+        emitter.onTimeout(emitter::complete);
         emitter.onError(error -> removeUserEmitter(userId, emitter));
         return emitter;
     }
