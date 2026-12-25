@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -55,7 +57,7 @@ class _ChatEntryButtonState extends State<ChatEntryButton> {
     await GetIt.I<MarkChatReadUseCase>()(widget.contractId);
     if (mounted) {
       setState(() => _unread = 0);
-      _refreshUnread();
+      unawaited(_refreshUnread());
     }
   }
 

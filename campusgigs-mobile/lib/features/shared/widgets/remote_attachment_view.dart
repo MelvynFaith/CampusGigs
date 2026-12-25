@@ -114,7 +114,7 @@ class _RemoteAttachmentViewState extends State<RemoteAttachmentView> {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: InkWell(
-        onTap: _downloading ? null : () => _openFile(context),
+        onTap: _downloading ? null : () => _openFile(),
         borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.all(8),
@@ -168,7 +168,7 @@ class _RemoteAttachmentViewState extends State<RemoteAttachmentView> {
     );
   }
 
-  Future<void> _openFile(BuildContext context) async {
+  Future<void> _openFile() async {
     setState(() => _downloading = true);
     try {
       final response = await GetIt.I<DioClient>().get<List<int>>(

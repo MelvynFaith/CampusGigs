@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../constants/route_constants.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/chat/presentation/pages/chat_page.dart';
@@ -20,6 +19,7 @@ import '../../features/task/presentation/pages/my_tasks_page.dart';
 import '../../features/task/presentation/pages/post_task_page.dart';
 import '../../features/task/presentation/pages/task_detail_page.dart';
 import '../../features/task/presentation/pages/task_feed_page.dart';
+import '../constants/route_constants.dart';
 
 abstract interface class AuthBloc {
   bool get isAuthenticated;
