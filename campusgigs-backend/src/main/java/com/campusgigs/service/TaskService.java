@@ -10,6 +10,7 @@ import com.campusgigs.dto.request.MilestoneRequest;
 import com.campusgigs.dto.request.TaskRequest;
 import com.campusgigs.dto.response.TaskResponse;
 import com.campusgigs.exception.ForbiddenException;
+import com.campusgigs.exception.InvalidRequestException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.repository.ContractRepository;
@@ -56,6 +57,9 @@ public class TaskService {
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_CLIENT')")
     public TaskResponse createTask(TaskRequest request) {
+        if (request.budgetMin().compareTo(request.budgetMax()) > 0) {
+            throw new InvalidRequestException("budgetMin must not exceed budgetMax");
+        }
         User client = currentUser();
         List<MilestoneTemplateData> templates = milestoneTemplates(request);
         Task task = TaskBuilder.builder()
@@ -158,8 +162,21 @@ public class TaskService {
             return List.of();
         }
         if (request.milestones() == null || request.milestones().isEmpty()) {
-            throw new InvalidStateTransitionException(
+            throw new InvalidRequestException(
                     "Milestones are required for milestone-based tasks");
+        }
+        int totalPercentage = request.milestones().stream()
+                .mapToInt(MilestoneRequest::percentage)
+                .sum();
+        if (totalPercentage != 100) {
+            throw new InvalidRequestException("Milestone percentages must add up to 100");
+        }
+        long distinctPositions = request.milestones().stream()
+                .map(MilestoneRequest::orderIndex)
+                .distinct()
+                .count();
+        if (distinctPositions != request.milestones().size()) {
+            throw new InvalidRequestException("Each milestone needs its own orderIndex");
         }
         return request.milestones().stream()
                 .map(this::milestoneTemplate)
