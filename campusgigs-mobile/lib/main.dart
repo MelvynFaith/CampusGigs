@@ -12,6 +12,8 @@ import 'core/network/sse_client.dart';
 import 'core/router/app_router.dart' as app_router;
 import 'core/storage/local_caches.dart';
 import 'core/theme/app_theme.dart';
+import 'features/admin/data/repositories/admin_repository_impl.dart';
+import 'features/admin/domain/repositories/admin_repository.dart';
 import 'features/auth/application/usecases/get_saved_user_usecase.dart';
 import 'features/auth/application/usecases/login_usecase.dart';
 import 'features/auth/application/usecases/logout_usecase.dart';
@@ -369,6 +371,11 @@ void setupDi() {
         markAllReadUseCase: GetIt.I<MarkAllNotificationsReadUseCase>(),
         sseClient: GetIt.I<SseClient>(),
       ),
+    );
+  }
+  if (!GetIt.I.isRegistered<AdminRepository>()) {
+    GetIt.I.registerLazySingleton<AdminRepository>(
+      () => AdminRepositoryImpl(GetIt.I<DioClient>()),
     );
   }
   if (!GetIt.I.isRegistered<DisputeRemoteDataSource>()) {
