@@ -3,6 +3,8 @@ package com.campusgigs.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +62,9 @@ class ContractServiceTest {
 
     @Mock
     private EscrowFacade escrowFacade;
+
+    @Mock
+    private DisputeService disputeService;
 
     @Mock
     private ContractEventPublisher eventPublisher;
@@ -179,16 +184,18 @@ class ContractServiceTest {
     }
 
     @Test
-    void requestRevision_whenRevisionLimitReached_thenDisputesContract() {
+    void requestRevision_whenRevisionLimitReached_thenRaisesDispute() {
         Contract contract = contract(TaskStatus.PENDING_REVIEW, false);
         contract.setRemainingRevisions(0);
         when(contractRepository.findByIdForUpdate(contract.getId())).thenReturn(Optional.of(contract));
 
-        ContractResponse response = contractService.requestRevision(
-                contract.getId(), new RevisionRequest("Please adjust"));
+        contractService.requestRevision(contract.getId(), new RevisionRequest("Please adjust"));
 
-        assertThat(response.status()).isEqualTo(TaskStatus.DISPUTED);
         verify(eventPublisher).publishRevisionLimitReached(contract);
+        verify(disputeService).raiseDispute(
+                eq(contract.getId()),
+                eq(contract.getClient().getId()),
+                contains("Please adjust"));
     }
 
     @Test
