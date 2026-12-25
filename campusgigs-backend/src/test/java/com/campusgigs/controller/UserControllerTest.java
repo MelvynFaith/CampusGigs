@@ -86,9 +86,9 @@ class UserControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void getMe_whenUnauthenticated_returnsForbidden() throws Exception {
+    void getMe_whenUnauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/users/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -104,9 +104,9 @@ class UserControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void getMyTasks_whenUnauthenticated_returnsForbidden() throws Exception {
+    void getMyTasks_whenUnauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/users/me/tasks"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -123,8 +123,8 @@ class UserControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void getMyContracts_whenUnauthenticated_returnsForbidden() throws Exception {
+    void getMyContracts_whenUnauthenticated_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/users/me/contracts"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 }

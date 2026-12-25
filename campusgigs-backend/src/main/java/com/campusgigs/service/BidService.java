@@ -8,9 +8,9 @@ import com.campusgigs.domain.enums.RankingStrategy;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.BidRequest;
 import com.campusgigs.dto.response.BidResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.BidRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
@@ -55,7 +55,7 @@ public class BidService {
         Task task = findOpenTask(taskId);
         User freelancer = currentUser();
         if (task.getClient().getId().equals(freelancer.getId())) {
-            throw new UnauthorizedException("Clients cannot bid on their own tasks");
+            throw new ForbiddenException("Clients cannot bid on their own tasks");
         }
         bidRepository.findByTaskIdAndFreelancerId(taskId, freelancer.getId())
                 .ifPresent(existing -> {
@@ -88,7 +88,7 @@ public class BidService {
         User freelancer = currentUser();
         Bid bid = findBidForTask(taskId, bidId);
         if (!bid.getFreelancer().getId().equals(freelancer.getId())) {
-            throw new UnauthorizedException("Only the bid owner can edit this bid");
+            throw new ForbiddenException("Only the bid owner can edit this bid");
         }
         if (bid.getStatus() != BidStatus.SUBMITTED) {
             throw new InvalidStateTransitionException(
@@ -178,7 +178,7 @@ public class BidService {
     private Task findClientOwnedOpenTask(UUID taskId) {
         Task task = findOpenTask(taskId);
         if (!task.getClient().getId().equals(authProxy.currentUserId())) {
-            throw new UnauthorizedException("Task ownership required");
+            throw new ForbiddenException("Task ownership required");
         }
         return task;
     }

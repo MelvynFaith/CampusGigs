@@ -9,8 +9,8 @@ import com.campusgigs.domain.Task;
 import com.campusgigs.domain.enums.NotificationType;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.response.NotificationResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.NotificationRepository;
 import com.campusgigs.security.ResourceAccessPolicy;
@@ -74,7 +74,7 @@ public class NotificationService {
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
         if (!notification.getRecipientId().equals(userId)) {
-            throw new UnauthorizedException("Notification does not belong to user");
+            throw new ForbiddenException("Notification does not belong to user");
         }
         if (!notification.isRead()) {
             notification.setRead(true);

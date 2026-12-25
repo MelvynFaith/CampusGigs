@@ -6,9 +6,9 @@ import com.campusgigs.domain.User;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.ReviewRequest;
 import com.campusgigs.dto.response.ReviewResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.ReviewRepository;
 import com.campusgigs.repository.UserRepository;
@@ -77,6 +77,6 @@ public class ReviewService {
         if (contract.getFreelancer().getId().equals(reviewerId)) {
             return contract.getClient().getId();
         }
-        throw new UnauthorizedException("Only contract participants can review");
+        throw new ForbiddenException("Only contract participants can review");
     }
 }

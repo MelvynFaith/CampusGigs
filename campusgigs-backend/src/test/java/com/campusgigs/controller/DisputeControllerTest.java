@@ -247,7 +247,7 @@ class DisputeControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
-    void withdrawDispute_whenOtherUserRequests_returnsUnauthorized()
+    void withdrawDispute_whenOtherUserRequests_returnsForbidden()
             throws Exception {
         String clientToken = loginAs(CLIENT_EMAIL);
         String freelancerToken = loginAs(FREELANCER_EMAIL);
@@ -256,8 +256,8 @@ class DisputeControllerTest extends ControllerIntegrationTest {
         mockMvc.perform(put("/api/v1/disputes/{disputeId}/withdraw",
                 disputeId)
                 .header("Authorization", bearer(freelancerToken)))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
     }
 
     private void assignAndOpenEvidence(UUID disputeId, String adminToken)

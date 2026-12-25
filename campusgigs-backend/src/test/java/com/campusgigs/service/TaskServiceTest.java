@@ -13,9 +13,9 @@ import com.campusgigs.domain.enums.RankingStrategy;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.request.TaskRequest;
 import com.campusgigs.dto.response.TaskResponse;
+import com.campusgigs.exception.ForbiddenException;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
-import com.campusgigs.exception.UnauthorizedException;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
@@ -171,7 +171,7 @@ class TaskServiceTest {
         when(authProxy.currentUserId()).thenReturn(UUID.randomUUID());
 
         assertThatThrownBy(() -> taskService.selectBid(task.getId(), UUID.randomUUID()))
-                .isInstanceOf(UnauthorizedException.class);
+                .isInstanceOf(ForbiddenException.class);
     }
 
     @Test
