@@ -4,18 +4,16 @@ import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../../shared/widgets/remote_attachment_view.dart';
 import '../../../shared/widgets/status_badge.dart';
-import '../../../task/data/models/task_model.dart';
 import '../../../task/domain/entities/task_entity.dart';
+import '../../domain/entities/dispute_context.dart';
 import '../../domain/entities/dispute_entity.dart';
 import '../../domain/entities/evidence_entity.dart';
 import '../../domain/repositories/dispute_repository.dart';
@@ -134,15 +132,12 @@ final class _AdminDisputeContent extends StatefulWidget {
 }
 
 final class _AdminDisputeContentState extends State<_AdminDisputeContent> {
-  late Future<_AdminDisputeContext> _contextFuture;
+  late Future<DisputeContext> _contextFuture;
 
   @override
   void initState() {
     super.initState();
-    _contextFuture = _AdminDisputeContext.load(
-      widget.dispute,
-      GetIt.I<DioClient>(),
-    );
+    _contextFuture = GetIt.I<DisputeRepository>().getContext(widget.dispute);
   }
 
   @override
@@ -150,10 +145,7 @@ final class _AdminDisputeContentState extends State<_AdminDisputeContent> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.dispute.id != widget.dispute.id ||
         oldWidget.dispute.contractId != widget.dispute.contractId) {
-      _contextFuture = _AdminDisputeContext.load(
-        widget.dispute,
-        GetIt.I<DioClient>(),
-      );
+      _contextFuture = GetIt.I<DisputeRepository>().getContext(widget.dispute);
     }
   }
 
@@ -199,7 +191,7 @@ final class _AdminDisputeContentState extends State<_AdminDisputeContent> {
           ],
         ],
         const SizedBox(height: 16),
-        FutureBuilder<_AdminDisputeContext>(
+        FutureBuilder<DisputeContext>(
           future: _contextFuture,
           builder: (context, snapshot) {
             final adminContext = snapshot.data;
@@ -214,7 +206,7 @@ final class _AdminDisputeContentState extends State<_AdminDisputeContent> {
             }
             return _AdminFullContext(
               dispute: widget.dispute,
-              contextData: adminContext ?? const _AdminDisputeContext(),
+              contextData: adminContext ?? const DisputeContext(),
             );
           },
         ),
@@ -342,7 +334,7 @@ final class _AdminActions extends StatelessWidget {
 
 final class _AdminFullContext extends StatelessWidget {
   final DisputeEntity dispute;
-  final _AdminDisputeContext contextData;
+  final DisputeContext contextData;
 
   const _AdminFullContext({
     required this.dispute,
@@ -384,8 +376,8 @@ final class _AdminFullContext extends StatelessWidget {
 
 final class _AdminPartiesCard extends StatelessWidget {
   final DisputeEntity dispute;
-  final _AdminUserContext? raisedBy;
-  final _AdminUserContext? against;
+  final DisputeParty? raisedBy;
+  final DisputeParty? against;
   final String? againstId;
   final String? raisedByRole;
   final String? againstRole;
@@ -431,7 +423,7 @@ final class _AdminPartiesCard extends StatelessWidget {
 
 final class _AdminUserLine extends StatelessWidget {
   final String label;
-  final _AdminUserContext? user;
+  final DisputeParty? user;
   final String? fallbackId;
 
   const _AdminUserLine({
@@ -482,7 +474,7 @@ final class _AdminUserLine extends StatelessWidget {
 }
 
 final class _AdminContractCard extends StatelessWidget {
-  final _AdminContractContext? contract;
+  final DisputeContract? contract;
   final DisputeEntity dispute;
 
   const _AdminContractCard({
@@ -792,7 +784,7 @@ final class _ResolutionFormState extends State<_ResolutionForm> {
 
 final class _AdminEvidenceSection extends StatelessWidget {
   final List<EvidenceEntity> evidence;
-  final _AdminDisputeContext contextData;
+  final DisputeContext contextData;
 
   const _AdminEvidenceSection({
     required this.evidence,
@@ -869,258 +861,4 @@ final class _AdminEvidenceSection extends StatelessWidget {
     }
     return 'Submitted by $userId';
   }
-}
-
-final class _AdminDisputeContext {
-  final _AdminContractContext? contract;
-  final TaskEntity? task;
-  final Map<String, _AdminUserContext> usersById;
-
-  const _AdminDisputeContext({
-    this.contract,
-    this.task,
-    this.usersById = const {},
-  });
-
-  static Future<_AdminDisputeContext> load(
-    DisputeEntity dispute,
-    DioClient dioClient,
-  ) async {
-    final contract = await _loadContract(dioClient, dispute.contractId);
-    final task = contract == null || contract.taskId.isEmpty
-        ? null
-        : await _loadTask(dioClient, contract.taskId);
-    final userIds = <String>{
-      dispute.raisedByUserId,
-      if (contract != null) ...[
-        contract.clientId,
-        contract.freelancerId,
-      ],
-    }..removeWhere((id) => id.isEmpty || id == systemAdminUuid);
-    final users = <String, _AdminUserContext>{};
-    await Future.wait(
-      userIds.map((id) async {
-        final user = await _loadUser(dioClient, id);
-        if (user != null) {
-          users[id] = user;
-        }
-      }),
-    );
-    return _AdminDisputeContext(
-      contract: contract,
-      task: task,
-      usersById: users,
-    );
-  }
-
-  _AdminUserContext? userFor(String id) => usersById[id];
-
-  String? roleFor(String id) {
-    final currentContract = contract;
-    if (currentContract == null) {
-      return null;
-    }
-    if (id == currentContract.clientId) {
-      return 'client';
-    }
-    if (id == currentContract.freelancerId) {
-      return 'freelancer';
-    }
-    return null;
-  }
-
-  String? againstUserId(DisputeEntity dispute) {
-    final currentContract = contract;
-    if (currentContract == null || dispute.raisedByUserId == systemAdminUuid) {
-      return null;
-    }
-    if (dispute.raisedByUserId == currentContract.clientId) {
-      return currentContract.freelancerId;
-    }
-    if (dispute.raisedByUserId == currentContract.freelancerId) {
-      return currentContract.clientId;
-    }
-    return null;
-  }
-
-  static Future<_AdminContractContext?> _loadContract(
-    DioClient dioClient,
-    String contractId,
-  ) {
-    return dioClient
-        .get<Map<String, dynamic>>(
-      '${ApiConstants.contracts}/$contractId',
-    )
-        .then<_AdminContractContext?>((response) {
-      final data = _dataMap(response.data);
-      return data == null ? null : _AdminContractContext.fromJson(data);
-    }).onError<Object>((error, stackTrace) {
-      return null;
-    });
-  }
-
-  static Future<TaskEntity?> _loadTask(
-    DioClient dioClient,
-    String taskId,
-  ) {
-    return dioClient
-        .get<Map<String, dynamic>>(
-      '${ApiConstants.tasks}/$taskId',
-    )
-        .then<TaskEntity?>((response) {
-      final data = _dataMap(response.data);
-      final taskData = data?['task'];
-      final taskMap =
-          taskData is Map ? Map<String, dynamic>.from(taskData) : data;
-      return taskMap == null ? null : TaskModel.fromJson(taskMap);
-    }).onError<Object>((error, stackTrace) {
-      return null;
-    });
-  }
-
-  static Future<_AdminUserContext?> _loadUser(
-    DioClient dioClient,
-    String userId,
-  ) {
-    return dioClient
-        .get<Map<String, dynamic>>(
-      '$apiVersion/users/$userId',
-    )
-        .then<_AdminUserContext?>((response) {
-      final data = _dataMap(response.data);
-      return data == null ? null : _AdminUserContext.fromJson(data);
-    }).onError<Object>((error, stackTrace) {
-      return null;
-    });
-  }
-}
-
-final class _AdminContractContext {
-  final String id;
-  final String taskId;
-  final String title;
-  final String clientId;
-  final String freelancerId;
-  final double amount;
-  final String status;
-  final DateTime? deadline;
-  final int remainingRevisions;
-  final bool isMilestoneBased;
-  final List<String> milestoneStatuses;
-
-  const _AdminContractContext({
-    required this.id,
-    required this.taskId,
-    required this.title,
-    required this.clientId,
-    required this.freelancerId,
-    required this.amount,
-    required this.status,
-    required this.deadline,
-    required this.remainingRevisions,
-    required this.isMilestoneBased,
-    required this.milestoneStatuses,
-  });
-
-  factory _AdminContractContext.fromJson(Map<String, dynamic> json) {
-    final rawMilestones = json['milestones'];
-    final milestoneStatuses = rawMilestones is List
-        ? rawMilestones.whereType<Map>().map((item) {
-            final title = item['title']?.toString() ?? 'Milestone';
-            final status = item['status']?.toString() ?? 'PENDING';
-            return '$title: $status';
-          }).toList(growable: false)
-        : const <String>[];
-    return _AdminContractContext(
-      id: (json['id'] ?? json['contractId'] ?? '').toString(),
-      taskId: (json['taskId'] ?? '').toString(),
-      title: (json['taskTitle'] ?? json['title'] ?? 'Contract').toString(),
-      clientId: (json['clientId'] ?? '').toString(),
-      freelancerId: (json['freelancerId'] ?? '').toString(),
-      amount: _doubleFrom(
-        json['agreedAmount'] ?? json['escrowTotal'] ?? json['totalAmount'],
-      ),
-      status: (json['status'] ?? 'IN_PROGRESS').toString(),
-      deadline: DateTime.tryParse((json['deadline'] ?? '').toString()),
-      remainingRevisions: _intFrom(json['remainingRevisions']),
-      isMilestoneBased:
-          json['isMilestoneBased'] == true || json['milestoneBased'] == true,
-      milestoneStatuses: milestoneStatuses,
-    );
-  }
-}
-
-final class _AdminUserContext {
-  final String id;
-  final String username;
-  final String email;
-  final String fullName;
-  final String? profilePictureUrl;
-  final double reputationScore;
-  final int completedTasksCount;
-  final List<String> roles;
-
-  const _AdminUserContext({
-    required this.id,
-    required this.username,
-    required this.email,
-    required this.fullName,
-    required this.profilePictureUrl,
-    required this.reputationScore,
-    required this.completedTasksCount,
-    required this.roles,
-  });
-
-  factory _AdminUserContext.fromJson(Map<String, dynamic> json) {
-    final rawRoles = json['roles'];
-    final roles = rawRoles is List
-        ? rawRoles.map((role) => role.toString()).toList(growable: false)
-        : rawRoles is Set
-            ? rawRoles.map((role) => role.toString()).toList(growable: false)
-            : const <String>[];
-
-    return _AdminUserContext(
-      id: (json['id'] ?? json['userId'] ?? '').toString(),
-      username: (json['username'] ?? 'User').toString(),
-      email: (json['email'] ?? '').toString(),
-      fullName: (json['fullName'] ?? '').toString(),
-      profilePictureUrl: json['profilePictureUrl']?.toString(),
-      reputationScore: _doubleFrom(json['reputationScore']),
-      completedTasksCount: _intFrom(
-        json['totalCompletedTasks'] ?? json['completedTasksCount'],
-      ),
-      roles: roles,
-    );
-  }
-
-  String get displayName => fullName.trim().isEmpty ? username : fullName;
-
-  String get rolesLabel {
-    if (roles.isEmpty) {
-      return 'USER';
-    }
-    return roles.first.replaceFirst('ROLE_', '');
-  }
-}
-
-Map<String, dynamic>? _dataMap(Map<String, dynamic>? body) {
-  final data = body?['data'] ?? body;
-  if (data is Map) {
-    return Map<String, dynamic>.from(data);
-  }
-  return null;
-}
-
-double _doubleFrom(Object? value) {
-  if (value is num) {
-    return value.toDouble();
-  }
-  return double.tryParse(value?.toString() ?? '') ?? 0;
-}
-
-int _intFrom(Object? value) {
-  if (value is num) {
-    return value.toInt();
-  }
-  return int.tryParse(value?.toString() ?? '') ?? 0;
 }
