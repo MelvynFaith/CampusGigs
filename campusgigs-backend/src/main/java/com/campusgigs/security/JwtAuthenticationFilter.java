@@ -67,7 +67,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return bearer.substring(BEARER_PREFIX.length());
         }
         if (isSseEndpoint(request)) {
-            return request.getParameter("token");
+            String token = request.getParameter("token");
+            return token != null && token.startsWith(BEARER_PREFIX)
+                    ? token.substring(BEARER_PREFIX.length())
+                    : token;
         }
         return null;
     }
@@ -75,7 +78,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private boolean isSseEndpoint(HttpServletRequest request) {
         String uri = request.getRequestURI();
         return "GET".equalsIgnoreCase(request.getMethod())
-                && uri.startsWith("/api/v1/tasks/")
-                && uri.endsWith("/stream");
+                && uri.endsWith("/stream")
+                && (uri.startsWith("/api/v1/tasks/")
+                        || uri.equals("/api/v1/notifications/stream"));
     }
 }

@@ -1,9 +1,11 @@
 package com.campusgigs.service;
 
 import java.io.IOException;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -12,16 +14,16 @@ public class SseEmitterService {
 
     private static final long EMITTER_TIMEOUT_MS = 180_000L;
 
-    private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> emitters =
+    private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<TaskSubscriber>> emitters =
             new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> userEmitters =
             new ConcurrentHashMap<>();
 
-    public SseEmitter createEmitter(UUID taskId) {
+    public SseEmitter createEmitter(UUID taskId, UUID userId) {
         SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
         emitters.computeIfAbsent(taskId, ignored -> new CopyOnWriteArrayList<>())
-                .add(emitter);
+                .add(new TaskSubscriber(userId, emitter));
 
         emitter.onCompletion(() -> removeEmitter(taskId, emitter));
         emitter.onTimeout(() -> removeEmitter(taskId, emitter));
@@ -41,23 +43,23 @@ public class SseEmitterService {
     }
 
     public void sendTaskStatusEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "task-status", payload);
+        sendEvent(taskId, "task-status", payload, userId -> true);
     }
 
     public void sendBidEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "bid-submitted", payload);
+        sendEvent(taskId, "bid-submitted", payload, userId -> true);
     }
 
-    public void sendDisputeEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "dispute-raised", payload);
+    public void sendDisputeEvent(UUID taskId, Set<UUID> recipients, Object payload) {
+        sendEvent(taskId, "dispute-raised", payload, recipients::contains);
     }
 
-    public void sendMilestoneEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "milestone-accepted", payload);
+    public void sendMilestoneEvent(UUID taskId, Set<UUID> recipients, Object payload) {
+        sendEvent(taskId, "milestone-accepted", payload, recipients::contains);
     }
 
-    public void sendChatEvent(UUID taskId, Object payload) {
-        sendEvent(taskId, "chat-message", payload);
+    public void sendChatEvent(UUID taskId, Set<UUID> recipients, Object payload) {
+        sendEvent(taskId, "chat-message", payload, recipients::contains);
     }
 
     public void sendNotificationEvent(UUID userId, Object payload) {
@@ -65,11 +67,11 @@ public class SseEmitterService {
     }
 
     void removeEmitter(UUID taskId, SseEmitter emitter) {
-        CopyOnWriteArrayList<SseEmitter> taskEmitters = emitters.get(taskId);
+        CopyOnWriteArrayList<TaskSubscriber> taskEmitters = emitters.get(taskId);
         if (taskEmitters == null) {
             return;
         }
-        taskEmitters.remove(emitter);
+        taskEmitters.removeIf(subscriber -> subscriber.emitter() == emitter);
         if (taskEmitters.isEmpty()) {
             emitters.remove(taskId, taskEmitters);
         }
@@ -86,18 +88,25 @@ public class SseEmitterService {
         }
     }
 
-    private void sendEvent(UUID taskId, String eventName, Object payload) {
-        CopyOnWriteArrayList<SseEmitter> taskEmitters = emitters.get(taskId);
+    private void sendEvent(
+            UUID taskId,
+            String eventName,
+            Object payload,
+            Predicate<UUID> mayReceive) {
+        CopyOnWriteArrayList<TaskSubscriber> taskEmitters = emitters.get(taskId);
         if (taskEmitters == null) {
             return;
         }
-        for (SseEmitter emitter : taskEmitters) {
+        for (TaskSubscriber subscriber : taskEmitters) {
+            if (!mayReceive.test(subscriber.userId())) {
+                continue;
+            }
             try {
-                emitter.send(SseEmitter.event()
+                subscriber.emitter().send(SseEmitter.event()
                         .name(eventName)
                         .data(payload));
-            } catch (IOException exception) {
-                removeEmitter(taskId, emitter);
+            } catch (IOException | IllegalStateException exception) {
+                removeEmitter(taskId, subscriber.emitter());
             }
         }
     }
@@ -112,9 +121,12 @@ public class SseEmitterService {
                 emitter.send(SseEmitter.event()
                         .name(eventName)
                         .data(payload));
-            } catch (IOException exception) {
+            } catch (IOException | IllegalStateException exception) {
                 removeUserEmitter(userId, emitter);
             }
         }
+    }
+
+    private record TaskSubscriber(UUID userId, SseEmitter emitter) {
     }
 }
