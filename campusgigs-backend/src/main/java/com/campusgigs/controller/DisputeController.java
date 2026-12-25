@@ -50,10 +50,9 @@ public class DisputeController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<java.util.List<DisputeResponse>>> getDisputes(
-            @RequestParam(name = "contractId", required = false) UUID contractId) {
-        java.util.List<DisputeResponse> disputes = (contractId == null)
-                ? disputeService.getAllDisputes()
-                : disputeService.getDisputesForContract(contractId);
+            @RequestParam(name = "contractId") UUID contractId) {
+        java.util.List<DisputeResponse> disputes =
+                disputeService.getDisputesForContract(contractId);
         return ResponseEntity.ok(ApiResponse.ok(disputes, "Disputes retrieved"));
     }
 

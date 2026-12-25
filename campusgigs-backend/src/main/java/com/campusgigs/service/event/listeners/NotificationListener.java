@@ -14,8 +14,8 @@ import com.campusgigs.service.event.DisputeRaisedEvent;
 import com.campusgigs.service.event.MilestoneAcceptedEvent;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -25,11 +25,6 @@ public class NotificationListener {
     private final SseEmitterService sseEmitterService;
     private final ContractRepository contractRepository;
 
-    public NotificationListener(SseEmitterService sseEmitterService) {
-        this(sseEmitterService, null);
-    }
-
-    @Autowired
     public NotificationListener(
             SseEmitterService sseEmitterService,
             ContractRepository contractRepository) {
@@ -64,15 +59,14 @@ public class NotificationListener {
     @EventListener
     public void onDisputeRaised(DisputeRaisedEvent event) {
         Dispute dispute = event.getDispute();
-        UUID taskId = disputeTaskId(dispute);
-        if (taskId != null) {
-            sseEmitterService.sendDisputeEvent(
-                    taskId,
-                    Map.of(
-                            "disputeId", dispute.getId(),
-                            "contractId", dispute.getContractId(),
-                            "status", dispute.getStatus()));
-        }
+        contractRepository.findById(dispute.getContractId())
+                .ifPresent(contract -> sseEmitterService.sendDisputeEvent(
+                        contract.getTask().getId(),
+                        participants(contract),
+                        Map.of(
+                                "disputeId", dispute.getId(),
+                                "contractId", dispute.getContractId(),
+                                "status", dispute.getStatus())));
     }
 
     @EventListener
@@ -80,6 +74,7 @@ public class NotificationListener {
         Milestone milestone = event.getMilestone();
         sseEmitterService.sendMilestoneEvent(
                 event.getContract().getTask().getId(),
+                participants(event.getContract()),
                 Map.of(
                         "taskId", event.getContract().getTask().getId(),
                         "contractId", event.getContract().getId(),
@@ -99,15 +94,14 @@ public class NotificationListener {
         payload.put("body", message.getBody());
         payload.put("attachmentCount", event.getAttachmentCount());
         payload.put("createdAt", message.getCreatedAt());
-        sseEmitterService.sendChatEvent(event.getTaskId(), payload);
+        contractRepository.findById(message.getContractId())
+                .ifPresent(contract -> sseEmitterService.sendChatEvent(
+                        event.getTaskId(),
+                        participants(contract),
+                        payload));
     }
 
-    private UUID disputeTaskId(Dispute dispute) {
-        if (contractRepository == null) {
-            return null;
-        }
-        return contractRepository.findById(dispute.getContractId())
-                .map(contract -> contract.getTask().getId())
-                .orElse(null);
+    private Set<UUID> participants(Contract contract) {
+        return Set.of(contract.getClient().getId(), contract.getFreelancer().getId());
     }
 }

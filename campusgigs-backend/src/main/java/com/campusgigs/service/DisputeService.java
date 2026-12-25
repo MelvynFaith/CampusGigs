@@ -329,12 +329,6 @@ public class DisputeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Dispute not found"));
     }
 
-    public List<DisputeResponse> getAllDisputes() {
-        return disputeRepository.findAll().stream()
-                .map(this::response)
-                .toList();
-    }
-
     @Transactional(readOnly = true)
     public List<DisputeResponse> getDisputesForContract(UUID contractId) {
         authProxy.requireContractParticipant(contractId);
