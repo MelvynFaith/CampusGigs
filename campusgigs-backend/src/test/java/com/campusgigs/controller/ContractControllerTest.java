@@ -77,7 +77,8 @@ class ContractControllerTest extends ControllerIntegrationTest {
         mockMvc.perform(put("/api/v1/contracts/{contractId}/accept", contractId)
                 .header("Authorization", bearer(clientToken)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.escrowReleased").value(100000.0));
     }
 
     @Test

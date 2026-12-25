@@ -55,7 +55,7 @@ final class TaskModel extends TaskEntity {
       status: _statusFrom(json['status']),
       clientId: (json['clientId'] ?? '').toString(),
       clientName: (json['clientName'] ?? 'Client').toString(),
-      clientReputation: _doubleFrom(json['clientReputation'], 1),
+      clientReputation: _doubleFrom(json['clientReputation'], 0),
       maxRevisions: _intFrom(json['maxRevisions'], 3),
       createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
           DateTime.now(),

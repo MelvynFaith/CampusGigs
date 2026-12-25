@@ -56,7 +56,9 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
         deliver();
         deliver();
 
-        assertThat(act(put(url("/accept"))).path("status").asString()).isEqualTo("PENDING_REVIEW");
+        JsonNode halfway = act(put(url("/accept")));
+        assertThat(halfway.path("status").asString()).isEqualTo("PENDING_REVIEW");
+        assertThat(halfway.path("escrowReleased").decimalValue()).isEqualByComparingTo("50000");
         assertThat(act(put(url("/accept"))).path("status").asString()).isEqualTo("COMPLETED");
 
         assertThat(freelancerBalance().subtract(before)).isEqualByComparingTo("100000");

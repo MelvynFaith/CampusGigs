@@ -479,7 +479,7 @@ final class _GigCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 EscrowProgressBar(
                   total: contract.escrowTotal,
-                  released: _releasedAmount(contract),
+                  released: contract.escrowReleased,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -517,16 +517,6 @@ final class _GigCard extends StatelessWidget {
       ContractStatus.refunded => 'REFUNDED',
       ContractStatus.partiallySettled => 'PARTIALLY_SETTLED',
     };
-  }
-
-  double _releasedAmount(ContractEntity contract) {
-    if (!contract.isMilestoneBased) {
-      return contract.escrowReleased;
-    }
-    final acceptedPercentage = contract.milestones
-        .where((m) => m.status == MilestoneStatus.accepted)
-        .fold<int>(0, (sum, m) => sum + m.percentage);
-    return contract.escrowTotal * acceptedPercentage / 100;
   }
 }
 
