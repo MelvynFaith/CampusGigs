@@ -1,12 +1,9 @@
 package com.campusgigs.controller;
 
-import com.campusgigs.domain.User;
 import com.campusgigs.dto.response.ApiResponse;
 import com.campusgigs.dto.response.NotificationResponse;
 import com.campusgigs.dto.response.UnreadCountResponse;
-import com.campusgigs.exception.UnauthorizedException;
-import com.campusgigs.repository.UserRepository;
-import com.campusgigs.security.JwtTokenProvider;
+import com.campusgigs.security.ResourceAccessPolicy;
 import com.campusgigs.service.NotificationService;
 import com.campusgigs.service.SseEmitterService;
 import java.time.Instant;
@@ -28,18 +25,15 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final SseEmitterService sseEmitterService;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final UserRepository userRepository;
+    private final ResourceAccessPolicy authProxy;
 
     public NotificationController(
             NotificationService notificationService,
             SseEmitterService sseEmitterService,
-            JwtTokenProvider jwtTokenProvider,
-            UserRepository userRepository) {
+            ResourceAccessPolicy authProxy) {
         this.notificationService = notificationService;
         this.sseEmitterService = sseEmitterService;
-        this.jwtTokenProvider = jwtTokenProvider;
-        this.userRepository = userRepository;
+        this.authProxy = authProxy;
     }
 
     @GetMapping
@@ -74,26 +68,7 @@ public class NotificationController {
     }
 
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestParam String token) {
-        String jwt = bearerToken(token);
-        try {
-            jwtTokenProvider.validateToken(jwt);
-        } catch (RuntimeException exception) {
-            throw new UnauthorizedException("Invalid SSE token");
-        }
-        String email = jwtTokenProvider.getUsernameFromToken(jwt);
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UnauthorizedException("Unknown SSE user"));
-        return sseEmitterService.createUserEmitter(user.getId());
-    }
-
-    private String bearerToken(String token) {
-        if (token == null || token.isBlank()) {
-            throw new UnauthorizedException("Missing SSE token");
-        }
-        if (token.startsWith("Bearer ")) {
-            return token.substring("Bearer ".length());
-        }
-        return token;
+    public SseEmitter stream() {
+        return sseEmitterService.createUserEmitter(authProxy.currentUserId());
     }
 }

@@ -390,6 +390,7 @@ public class ContractService {
     public ContractResponse getContractByTaskId(UUID taskId) {
         Contract contract = contractRepository.findByTask_Id(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
+        authProxy.requireContractParticipant(contract.getId());
         List<Milestone> milestones = milestones(contract);
         return response(contract, milestones);
     }
