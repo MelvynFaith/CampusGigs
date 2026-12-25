@@ -2,21 +2,26 @@ package com.campusgigs.security;
 
 import com.campusgigs.domain.User;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
-import java.util.UUID;
 
 @Component
 public class JwtTokenProvider {
+
+    private static final String TYPE_CLAIM = "type";
+    private static final String ACCESS_TYPE = "access";
+    private static final String REFRESH_TYPE = "refresh";
 
     private final SecretKey secretKey;
     private final long accessExpiryMs;
@@ -35,35 +40,43 @@ public class JwtTokenProvider {
         List<String> roles = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
-        return generateToken(authentication.getName(), roles, accessExpiryMs);
+        return generateToken(authentication.getName(), roles, ACCESS_TYPE, accessExpiryMs);
     }
 
     public String generateAccessToken(User user) {
-        return generateToken(user.getEmail(), roleNames(user), accessExpiryMs);
+        return generateToken(user.getEmail(), roleNames(user), ACCESS_TYPE, accessExpiryMs);
     }
 
     public String generateRefreshToken(User user) {
-        return generateToken(user.getEmail(), roleNames(user), refreshExpiryMs);
+        return generateToken(user.getEmail(), roleNames(user), REFRESH_TYPE, refreshExpiryMs);
     }
 
-    public boolean validateToken(String token) {
-        Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(token);
-        return true;
+    /** Throws a JwtException when the token is invalid, expired or a refresh token. */
+    public void requireAccessToken(String token) {
+        requireType(token, ACCESS_TYPE);
+    }
+
+    public void requireRefreshToken(String token) {
+        requireType(token, REFRESH_TYPE);
+    }
+
+    private void requireType(String token, String type) {
+        if (!type.equals(claims(token).get(TYPE_CLAIM, String.class))) {
+            throw new JwtException("Expected a token of type " + type);
+        }
     }
 
     public String getUsernameFromToken(String token) {
         return claims(token).getSubject();
     }
 
-    private String generateToken(String subject, List<String> roles, long expiryMs) {
+    private String generateToken(String subject, List<String> roles, String type, long expiryMs) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(subject)
                 .claim("roles", roles)
+                .claim(TYPE_CLAIM, type)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expiryMs)))
                 .signWith(secretKey)

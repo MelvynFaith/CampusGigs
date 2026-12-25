@@ -27,6 +27,7 @@ import com.campusgigs.repository.DisputeEvidenceRepository;
 import com.campusgigs.repository.DisputeRepository;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
+import com.campusgigs.repository.RefreshTokenRepository;
 import com.campusgigs.repository.TaskRepository;
 import com.campusgigs.repository.UserRepository;
 import com.campusgigs.repository.WalletRepository;
@@ -65,6 +66,7 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final WalletRepository walletRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final TaskRepository taskRepository;
     private final BidRepository bidRepository;
     private final ContractRepository contractRepository;
@@ -80,6 +82,7 @@ public class AdminService {
     public AdminService(
             UserRepository userRepository,
             WalletRepository walletRepository,
+            RefreshTokenRepository refreshTokenRepository,
             TaskRepository taskRepository,
             BidRepository bidRepository,
             ContractRepository contractRepository,
@@ -93,6 +96,7 @@ public class AdminService {
             ContractEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.walletRepository = walletRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.taskRepository = taskRepository;
         this.bidRepository = bidRepository;
         this.contractRepository = contractRepository;
@@ -128,6 +132,7 @@ public class AdminService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setActive(false);
+        refreshTokenRepository.deleteByUserId(userId);
         return adminUser(userRepository.save(user));
     }
 
