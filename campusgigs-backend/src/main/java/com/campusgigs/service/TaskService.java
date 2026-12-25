@@ -76,7 +76,7 @@ public class TaskService {
                 .attachmentUrls(request.attachmentUrls())
                 .rankingStrategy(defaultRankingStrategy(request.rankingStrategy()))
                 .build();
-        return TaskResponse.from(taskRepository.save(task));
+        return TaskResponse.from(taskRepository.save(task), 0);
     }
 
     @Transactional(readOnly = true)
@@ -97,7 +97,7 @@ public class TaskService {
                         budgetMax,
                         normalizedSearch,
                         pageable)
-                .map(task -> TaskResponse.fromWithBidCount(task, bidRepository.countByTaskId(task.getId())));
+                .map(task -> TaskResponse.from(task, bidRepository.countByTaskId(task.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +107,7 @@ public class TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         List<?> bids = invokeFutureBidService(taskId, rankingStrategy);
-        return new TaskDetailResponse(TaskResponse.from(task), bids);
+        return new TaskDetailResponse(TaskResponse.from(task, bids.size()), bids);
     }
 
     @Transactional
@@ -136,7 +136,9 @@ public class TaskService {
         }
         task.transitionTo(TaskStatus.CANCELLED);
         invokeFutureService("bidService", "voidAllBidsForTask", taskId);
-        return TaskResponse.from(taskRepository.save(task));
+        return TaskResponse.from(
+                taskRepository.save(task),
+                bidRepository.countByTaskId(taskId));
     }
 
     private Task findClientOwnedOpenTask(UUID taskId) {

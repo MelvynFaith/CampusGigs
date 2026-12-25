@@ -12,6 +12,7 @@ import com.campusgigs.dto.response.TaskResponse;
 import com.campusgigs.dto.response.UserResponse;
 import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
+import com.campusgigs.repository.BidRepository;
 import com.campusgigs.repository.ContractRepository;
 import com.campusgigs.repository.EscrowLockRepository;
 import com.campusgigs.repository.MilestoneRepository;
@@ -40,6 +41,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final TaskRepository taskRepository;
+    private final BidRepository bidRepository;
     private final ContractRepository contractRepository;
     private final MilestoneRepository milestoneRepository;
     private final EscrowLockRepository escrowLockRepository;
@@ -49,6 +51,7 @@ public class UserService {
             UserRepository userRepository,
             ReviewRepository reviewRepository,
             TaskRepository taskRepository,
+            BidRepository bidRepository,
             ContractRepository contractRepository,
             MilestoneRepository milestoneRepository,
             EscrowLockRepository escrowLockRepository,
@@ -56,6 +59,7 @@ public class UserService {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.taskRepository = taskRepository;
+        this.bidRepository = bidRepository;
         this.contractRepository = contractRepository;
         this.milestoneRepository = milestoneRepository;
         this.escrowLockRepository = escrowLockRepository;
@@ -108,7 +112,9 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<TaskResponse> getMyTasks() {
         return taskRepository.findByClientId(authProxy.currentUserId()).stream()
-                .map(TaskResponse::from)
+                .map(task -> TaskResponse.from(
+                        task,
+                        bidRepository.countByTaskId(task.getId())))
                 .toList();
     }
 

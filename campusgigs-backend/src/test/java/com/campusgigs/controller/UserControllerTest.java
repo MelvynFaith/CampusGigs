@@ -127,4 +127,14 @@ class UserControllerTest extends ControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/users/me/contracts"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void getMyTasks_whenTaskHasBid_countsIt() throws Exception {
+        String client = loginAs(CLIENT_EMAIL);
+        UUID taskId = createTask(client);
+        submitBid(loginAs(FREELANCER_EMAIL), taskId);
+
+        mockMvc.perform(get("/api/v1/users/me/tasks").header("Authorization", bearer(client)))
+                .andExpect(jsonPath("$.data[?(@.id == '%s')].bidCount".formatted(taskId)).value(1));
+    }
 }

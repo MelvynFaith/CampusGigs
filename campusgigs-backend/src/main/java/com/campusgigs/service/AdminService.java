@@ -138,7 +138,7 @@ public class AdminService {
             Pageable pageable) {
         String statusName = status == null ? null : status.name();
         return taskRepository.findAdminTasks(statusName, normalize(search), pageable)
-                .map(task -> TaskResponse.fromWithBidCount(
+                .map(task -> TaskResponse.from(
                         task,
                         bidRepository.countByTaskId(task.getId())));
     }
@@ -153,7 +153,7 @@ public class AdminService {
         bidRepository.findByTaskId(taskId).stream()
                 .filter(bid -> OPEN_BID_STATUSES.contains(bid.getStatus()))
                 .forEach(bid -> bid.transitionTo(BidStatus.VOID));
-        return TaskResponse.fromWithBidCount(
+        return TaskResponse.from(
                 taskRepository.save(task),
                 bidRepository.countByTaskId(taskId));
     }
