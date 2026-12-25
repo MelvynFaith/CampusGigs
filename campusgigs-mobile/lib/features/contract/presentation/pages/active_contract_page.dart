@@ -176,7 +176,7 @@ final class _ContractContent extends StatelessWidget {
     final canDispute = (isClient || isFreelancer) &&
         (isPendingReview || (isActive && hasDeliveredMilestone));
 
-    final released = _releasedAmount(contract);
+    final released = contract.escrowReleased;
     final held = (contract.escrowTotal - released).clamp(0, double.infinity);
 
     return ListView(
@@ -383,16 +383,6 @@ final class _ContractContent extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  double _releasedAmount(ContractEntity contract) {
-    if (!contract.isMilestoneBased) {
-      return contract.escrowReleased;
-    }
-    final acceptedPercentage = contract.milestones
-        .where((m) => m.status == MilestoneStatus.accepted)
-        .fold<int>(0, (sum, m) => sum + m.percentage);
-    return contract.escrowTotal * acceptedPercentage / 100;
   }
 
   void _acceptMilestone(BuildContext context, MilestoneEntity milestone) {

@@ -24,6 +24,7 @@ public record ContractResponse(
         TaskStatus status,
         List<MilestoneResponse> milestones,
         EscrowStatus escrowStatus,
+        BigDecimal escrowReleased,
         Instant createdAt,
         String deliveryNotes,
         List<DeliveryAttachmentResponse> deliveryAttachments) {
@@ -55,6 +56,7 @@ public record ContractResponse(
                         .map(MilestoneResponse::from)
                         .toList(),
                 escrowLock == null ? null : escrowLock.getStatus(),
+                escrowLock == null ? BigDecimal.ZERO : escrowLock.getReleasedAmount(),
                 contract.getCreatedAt(),
                 contract.getDeliveryNotes(),
                 deliveryAttachments == null ? List.of() : deliveryAttachments);

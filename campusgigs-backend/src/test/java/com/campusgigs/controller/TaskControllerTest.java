@@ -44,6 +44,7 @@ class TaskControllerTest extends ControllerIntegrationTest {
                 .content(validTaskJson()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.clientName").value("test_client_1"))
                 .andExpect(jsonPath("$.data.status").value("OPEN"));
     }
 

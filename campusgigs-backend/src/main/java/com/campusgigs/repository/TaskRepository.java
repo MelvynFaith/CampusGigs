@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -26,6 +27,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
 
     List<Task> findByCategory(String category);
 
+    @EntityGraph(attributePaths = "client")
     @Query("""
         SELECT t FROM Task t
         WHERE t.status = com.campusgigs.domain.enums.TaskStatus.OPEN
@@ -43,6 +45,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
         @Param("search") String search,
         Pageable pageable);
 
+    @EntityGraph(attributePaths = "client")
     @Query("""
         SELECT t FROM Task t
         WHERE (:status IS NULL OR CAST(t.status AS string) = :status)

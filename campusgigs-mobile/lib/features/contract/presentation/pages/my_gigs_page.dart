@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../contract/domain/entities/milestone_entity.dart';
 import '../../../shared/widgets/api_error_widget.dart';
 import '../../../shared/widgets/escrow_progress_bar.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -479,7 +478,7 @@ final class _GigCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 EscrowProgressBar(
                   total: contract.escrowTotal,
-                  released: _releasedAmount(contract),
+                  released: contract.escrowReleased,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -517,16 +516,6 @@ final class _GigCard extends StatelessWidget {
       ContractStatus.refunded => 'REFUNDED',
       ContractStatus.partiallySettled => 'PARTIALLY_SETTLED',
     };
-  }
-
-  double _releasedAmount(ContractEntity contract) {
-    if (!contract.isMilestoneBased) {
-      return contract.escrowReleased;
-    }
-    final acceptedPercentage = contract.milestones
-        .where((m) => m.status == MilestoneStatus.accepted)
-        .fold<int>(0, (sum, m) => sum + m.percentage);
-    return contract.escrowTotal * acceptedPercentage / 100;
   }
 }
 
