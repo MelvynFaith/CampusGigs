@@ -19,6 +19,7 @@ import io.jsonwebtoken.JwtException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +43,7 @@ public class AuthService {
     private final EntityManager entityManager;
     private final long accessExpiryMs;
     private final long refreshExpiryMs;
+    private final String unknownUserHash;
 
     public AuthService(
             UserRepository userRepository,
@@ -60,11 +62,13 @@ public class AuthService {
         this.entityManager = entityManager;
         this.accessExpiryMs = accessExpiryMs;
         this.refreshExpiryMs = refreshExpiryMs;
+        this.unknownUserHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
     public TokenResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        String email = normalizeEmail(request.email());
+        if (userRepository.existsByEmail(email)) {
             throw new InvalidStateTransitionException("Email already in use");
         }
         if (userRepository.existsByUsername(request.username())) {
@@ -73,7 +77,7 @@ public class AuthService {
 
         User user = new User();
         user.setUsername(request.username());
-        user.setEmail(request.email());
+        user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setFullName(request.fullName());
         user.setBio(request.bio());
@@ -90,9 +94,10 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
+        // Always hash, so response time does not reveal which emails exist.
+        String hash = user == null ? unknownUserHash : user.getPasswordHash();
+        if (!passwordEncoder.matches(request.password(), hash) || user == null) {
             throw new UnauthorizedException("Invalid credentials");
         }
         return issueTokenPair(user);
@@ -124,9 +129,14 @@ public class AuthService {
         refreshTokenRepository.save(storedToken);
     }
 
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
     private boolean isValid(String token) {
         try {
-            return tokenProvider.validateToken(token);
+            tokenProvider.requireRefreshToken(token);
+            return true;
         } catch (JwtException exception) {
             return false;
         }

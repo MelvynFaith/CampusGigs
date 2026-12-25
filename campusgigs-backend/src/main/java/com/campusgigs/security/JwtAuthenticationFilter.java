@@ -44,8 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void authenticateIfValid(String token, HttpServletRequest request) {
         try {
-            if (tokenProvider.validateToken(token)
-                    && SecurityContextHolder.getContext().getAuthentication() == null) {
+            tokenProvider.requireAccessToken(token);
+            if (SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(
                         tokenProvider.getUsernameFromToken(token));
                 UsernamePasswordAuthenticationToken authentication =

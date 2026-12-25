@@ -126,6 +126,45 @@ class AuthControllerTest extends ControllerIntegrationTest {
     }
 
     @Test
+    void refreshToken_whenUsedAsAccessToken_isRejected() throws Exception {
+        String refreshToken = loginTokens(CLIENT_EMAIL).refreshToken();
+
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", bearer(refreshToken)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/notifications/stream").param("token", refreshToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void email_whenCaseDiffers_isTheSameAccount() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(loginJson(CLIENT_EMAIL.toUpperCase())))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"username": "copycat", "email": "%s", "password": "password123",
+                         "fullName": "Copy Cat", "roles": ["ROLE_CLIENT"]}
+                        """.formatted(CLIENT_EMAIL.toUpperCase())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void login_whenGuessedTooOften_returnsTooManyRequests() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(loginJson("guessed@test.com")))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(loginJson("guessed@test.com")))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void login_whenPasswordInvalid_returnsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)

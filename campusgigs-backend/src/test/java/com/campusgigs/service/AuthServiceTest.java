@@ -27,7 +27,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -53,8 +52,7 @@ class AuthServiceTest {
     @Mock
     private EntityManager entityManager;
 
-    @InjectMocks
-    private AuthService authService = new AuthService(null, null, null, null, null, null, 0, 0);
+    private AuthService authService;
 
     @BeforeEach
     void setUp() {
@@ -136,7 +134,6 @@ class AuthServiceTest {
         stored.setToken("refresh");
         stored.setExpiresAt(Instant.now().plusSeconds(60));
         User user = user(userId);
-        when(tokenProvider.validateToken("refresh")).thenReturn(true);
         when(refreshTokenRepository.findByToken("refresh")).thenReturn(Optional.of(stored));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(tokenProvider.generateAccessToken(user)).thenReturn("new-access");
@@ -146,7 +143,7 @@ class AuthServiceTest {
 
         assertThat(stored.isRevoked()).isTrue();
         assertThat(response.refreshToken()).isEqualTo("new-refresh");
-        verify(tokenProvider).validateToken("refresh");
+        verify(tokenProvider).requireRefreshToken("refresh");
     }
 
     @Test
