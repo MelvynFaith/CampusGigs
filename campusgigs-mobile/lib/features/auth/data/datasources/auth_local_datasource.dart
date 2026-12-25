@@ -10,6 +10,11 @@ abstract interface class AuthLocalDataSource {
 
   /// Null when nobody is signed in.
   Future<UserModel?> getUser();
+
+  Future<String?> getRefreshToken();
+
+  /// Removes the session and everything cached for this user.
+  Future<void> clear();
 }
 
 final class AuthLocalDataSourceImpl implements AuthLocalDataSource {
@@ -17,7 +22,12 @@ final class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   final SessionTokens tokens;
 
-  const AuthLocalDataSourceImpl(this.tokens);
+  final Future<void> Function() clearCaches;
+
+  const AuthLocalDataSourceImpl({
+    required this.tokens,
+    required this.clearCaches,
+  });
 
   @override
   Future<void> saveSession(AuthSessionModel session) async {
@@ -40,5 +50,15 @@ final class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       return null;
     }
     return UserModel.fromJson(jsonDecode(user) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<String?> getRefreshToken() => tokens.refreshToken();
+
+  @override
+  Future<void> clear() async {
+    await tokens.clear();
+    await tokens.storage.delete(key: userKey);
+    await clearCaches();
   }
 }

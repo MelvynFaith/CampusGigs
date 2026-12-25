@@ -26,6 +26,9 @@ final class NotificationBloc
   final SseClient sseClient;
 
   bool _started = false;
+
+  /// Changes on sign out, so a late response of the old user is dropped.
+  int _session = 0;
   StreamSubscription<SseEvent>? _sseSubscription;
 
   NotificationBloc({
@@ -36,6 +39,7 @@ final class NotificationBloc
     required this.sseClient,
   }) : super(const NotificationState()) {
     on<NotificationStarted>(_onStarted);
+    on<NotificationStopped>(_onStopped);
     on<NotificationRefreshRequested>(_onRefresh);
     on<NotificationLoadMoreRequested>(_onLoadMore);
     on<NotificationSseReceived>(_onSseReceived);
@@ -53,12 +57,27 @@ final class NotificationBloc
       return;
     }
     _started = true;
+    final session = _session;
     await _loadFirstPage(emit);
+    if (session != _session) {
+      return;
+    }
 
     await _sseSubscription?.cancel();
     _sseSubscription = sseClient.stream
         .listen((sseEvent) => add(NotificationSseReceived(sseEvent)));
     sseClient.connectNotifications();
+  }
+
+  Future<void> _onStopped(
+    NotificationStopped event,
+    Emitter<NotificationState> emit,
+  ) async {
+    _session++;
+    _started = false;
+    sseClient.disconnect();
+    emit(const NotificationState());
+    await _sseSubscription?.cancel();
   }
 
   Future<void> _onRefresh(
@@ -72,7 +91,11 @@ final class NotificationBloc
     if (state.status == NotificationStatus.initial) {
       emit(state.copyWith(status: NotificationStatus.loading));
     }
+    final session = _session;
     final result = await getNotificationsUseCase(size: pageSize);
+    if (session != _session) {
+      return;
+    }
     await result.fold(
       (failure) async => emit(state.copyWith(
         status: NotificationStatus.failure,
@@ -170,7 +193,11 @@ final class NotificationBloc
   }
 
   Future<void> _refreshUnread(Emitter<NotificationState> emit) async {
+    final session = _session;
     final result = await getUnreadCountUseCase();
+    if (session != _session) {
+      return;
+    }
     result.fold(
       (_) {},
       (count) => emit(state.copyWith(unreadCount: count)),
