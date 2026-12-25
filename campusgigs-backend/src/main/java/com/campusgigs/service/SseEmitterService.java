@@ -7,6 +7,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
@@ -93,6 +95,14 @@ public class SseEmitterService {
             String eventName,
             Object payload,
             Predicate<UUID> mayReceive) {
+        afterCommit(() -> sendNow(taskId, eventName, payload, mayReceive));
+    }
+
+    private void sendNow(
+            UUID taskId,
+            String eventName,
+            Object payload,
+            Predicate<UUID> mayReceive) {
         CopyOnWriteArrayList<TaskSubscriber> taskEmitters = emitters.get(taskId);
         if (taskEmitters == null) {
             return;
@@ -112,6 +122,10 @@ public class SseEmitterService {
     }
 
     private void sendUserEvent(UUID userId, String eventName, Object payload) {
+        afterCommit(() -> sendUserEventNow(userId, eventName, payload));
+    }
+
+    private void sendUserEventNow(UUID userId, String eventName, Object payload) {
         CopyOnWriteArrayList<SseEmitter> channel = userEmitters.get(userId);
         if (channel == null) {
             return;
@@ -125,6 +139,21 @@ public class SseEmitterService {
                 removeUserEmitter(userId, emitter);
             }
         }
+    }
+
+    // The app refetches as soon as an event arrives, so the change must already be
+    // visible. A rolled back transaction sends nothing.
+    private void afterCommit(Runnable send) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                send.run();
+            }
+        });
     }
 
     private record TaskSubscriber(UUID userId, SseEmitter emitter) {
