@@ -70,10 +70,10 @@ public class TaskController {
     }
 
     @PostMapping("/{taskId}/select-bid")
-    public ResponseEntity<ApiResponse<Object>> selectBid(
+    public ResponseEntity<ApiResponse<ContractResponse>> selectBid(
             @PathVariable UUID taskId,
             @Valid @RequestBody SelectBidRequest request) {
-        Object contract = taskService.selectBid(taskId, request.bidId());
+        ContractResponse contract = taskService.selectBid(taskId, request.bidId());
         return ResponseEntity.ok(ApiResponse.ok(contract, "Bid selected"));
     }
 

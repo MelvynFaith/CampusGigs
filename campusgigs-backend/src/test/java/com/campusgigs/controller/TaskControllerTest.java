@@ -126,7 +126,7 @@ class TaskControllerTest extends ControllerIntegrationTest {
                           "bidId": "%s"
                         }
                         """.formatted(UUID.randomUUID())))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false));
     }
 
