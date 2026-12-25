@@ -182,4 +182,23 @@ class ContractControllerTest extends ControllerIntegrationTest {
                 "SELECT status FROM contracts WHERE contract_id = ?", String.class, contractId))
                 .isEqualTo("PENDING_REVIEW");
     }
+
+    @Test
+    void requestRevision_whenNoneLeft_opensDispute() throws Exception {
+        String client = loginAs(CLIENT_EMAIL);
+        UUID contractId = createPendingReviewContract(client, loginAs(FREELANCER_EMAIL));
+        jdbcTemplate.update(
+                "UPDATE contracts SET remaining_revisions = 0 WHERE contract_id = ?", contractId);
+
+        mockMvc.perform(put("/api/v1/contracts/{contractId}/revision", contractId)
+                .header("Authorization", bearer(client))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\": \"Still wrong\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DISPUTED"));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT reason FROM disputes WHERE contract_id = ?", String.class, contractId))
+                .contains("Still wrong");
+    }
 }
