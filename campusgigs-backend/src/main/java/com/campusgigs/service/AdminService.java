@@ -9,12 +9,14 @@ import com.campusgigs.domain.Milestone;
 import com.campusgigs.domain.Task;
 import com.campusgigs.domain.User;
 import com.campusgigs.domain.Wallet;
+import com.campusgigs.domain.enums.BidStatus;
 import com.campusgigs.domain.enums.DisputeStatus;
 import com.campusgigs.domain.enums.EscrowStatus;
 import com.campusgigs.domain.enums.TaskStatus;
 import com.campusgigs.dto.response.DisputeResponse;
 import com.campusgigs.dto.response.EvidenceAttachmentResponse;
 import com.campusgigs.dto.response.TaskResponse;
+import com.campusgigs.exception.InvalidStateTransitionException;
 import com.campusgigs.exception.ResourceNotFoundException;
 import com.campusgigs.repository.AuditLogRepository;
 import com.campusgigs.repository.BidRepository;
@@ -32,6 +34,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -48,6 +51,14 @@ public class AdminService {
             TaskStatus.DISPUTED,
             TaskStatus.AUTO_DISPUTED);
 
+    private static final Set<BidStatus> OPEN_BID_STATUSES = Set.of(
+            BidStatus.SUBMITTED,
+            BidStatus.SHORTLISTED);
+    private static final Set<DisputeStatus> CLOSED_DISPUTE_STATUSES = Set.of(
+            DisputeStatus.WITHDRAWN,
+            DisputeStatus.RESOLVED_CLIENT,
+            DisputeStatus.RESOLVED_FREELANCER,
+            DisputeStatus.RESOLVED_PARTIAL);
     private static final List<EscrowStatus> LOCKED_ESCROW_STATUSES = List.of(
             EscrowStatus.LOCKED,
             EscrowStatus.PARTIALLY_RELEASED);
@@ -64,6 +75,7 @@ public class AdminService {
     private final DisputeEvidenceAttachmentRepository attachmentRepository;
     private final AuditLogRepository auditLogRepository;
     private final EscrowFacade escrowFacade;
+    private final ContractEventPublisher eventPublisher;
 
     public AdminService(
             UserRepository userRepository,
@@ -77,7 +89,8 @@ public class AdminService {
             DisputeEvidenceRepository evidenceRepository,
             DisputeEvidenceAttachmentRepository attachmentRepository,
             AuditLogRepository auditLogRepository,
-            EscrowFacade escrowFacade) {
+            EscrowFacade escrowFacade,
+            ContractEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.walletRepository = walletRepository;
         this.taskRepository = taskRepository;
@@ -90,6 +103,7 @@ public class AdminService {
         this.attachmentRepository = attachmentRepository;
         this.auditLogRepository = auditLogRepository;
         this.escrowFacade = escrowFacade;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -131,9 +145,14 @@ public class AdminService {
 
     @Transactional
     public TaskResponse removeTask(UUID taskId) {
-        Task task = taskRepository.findById(taskId)
+        contractRepository.findByTask_Id(taskId)
+                .ifPresent(contract -> refund(contract.getId(), "Task removed by an admin"));
+        Task task = taskRepository.findByIdForUpdate(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         task.setStatus(TaskStatus.CANCELLED);
+        bidRepository.findByTaskId(taskId).stream()
+                .filter(bid -> OPEN_BID_STATUSES.contains(bid.getStatus()))
+                .forEach(bid -> bid.transitionTo(BidStatus.VOID));
         return TaskResponse.fromWithBidCount(
                 taskRepository.save(task),
                 bidRepository.countByTaskId(taskId));
@@ -153,16 +172,26 @@ public class AdminService {
 
     @Transactional
     public AdminContractResponse manualRefund(UUID contractId) {
+        return adminContract(refund(contractId, "Refunded by an admin"), Instant.now());
+    }
+
+    private Contract refund(UUID contractId, String reason) {
         Contract contract = contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract not found"));
-        escrowFacade.refundToClient(contract);
-        if (contract.getStatus() != TaskStatus.REFUNDED) {
-            contract.transitionTo(TaskStatus.REFUNDED);
-            contract.getTask().setStatus(TaskStatus.REFUNDED);
-            contractRepository.save(contract);
-            taskRepository.save(contract.getTask());
+        TaskStatus previousStatus = contract.getStatus();
+        if (!ACTIVE_CONTRACT_STATUSES.contains(previousStatus)) {
+            throw new InvalidStateTransitionException(
+                    "Contract is already closed. Current status: " + previousStatus);
         }
-        return adminContract(contract, Instant.now());
+        escrowFacade.refundToClient(contract);
+        contract.transitionTo(TaskStatus.REFUNDED);
+        contract.getTask().transitionTo(TaskStatus.REFUNDED);
+        disputeRepository.findByContractId(contractId).stream()
+                .filter(dispute -> !CLOSED_DISPUTE_STATUSES.contains(dispute.getStatus()))
+                .forEach(dispute -> dispute.resolve(
+                        DisputeStatus.RESOLVED_CLIENT, null, reason));
+        eventPublisher.publishStatusChanged(contract, previousStatus, TaskStatus.REFUNDED);
+        return contract;
     }
 
     @Transactional(readOnly = true)
@@ -182,11 +211,6 @@ public class AdminService {
         return auditLogRepository
                 .findAdminAuditLogs(normalize(search), normalize(entityType), pageable)
                 .map(this::auditLog);
-    }
-
-    @Transactional(readOnly = true)
-    public List<Object> getReports() {
-        return List.of();
     }
 
     private AdminUserResponse adminUser(User user) {
