@@ -1,0 +1,7 @@
+# Copy to key.properties. Both that file and the keystore are ignored by git.
+# Create a keystore once, then back it up. Losing it means losing the app listing:
+#   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+storeFile=upload-keystore.jks
+storePassword=
+keyAlias=upload
+keyPassword=
