@@ -38,8 +38,7 @@ public interface ContractRepository extends JpaRepository<Contract, UUID> {
 
     @Query("SELECT c FROM Contract c "
             + "WHERE c.status = com.campusgigs.domain.enums.TaskStatus.IN_PROGRESS "
-            + "AND c.deadline < :cutoff "
-            + "AND c.id NOT IN (SELECT d.contractId FROM Dispute d)")
+            + "AND c.deadline < :cutoff")
     List<Contract> findOverdueForAutoDispute(@Param("cutoff") Instant cutoff);
 
     @Query("SELECT COALESCE(SUM(c.agreedAmount), 0) FROM Contract c "

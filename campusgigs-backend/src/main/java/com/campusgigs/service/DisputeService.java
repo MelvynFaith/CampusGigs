@@ -100,6 +100,12 @@ public class DisputeService {
                     "Can only raise a dispute on delivered work. Current status: "
                             + contract.getStatus());
         }
+        if (SYSTEM_ADMIN_UUID.equals(raisedByUserId)
+                && contract.getStatus() != TaskStatus.IN_PROGRESS) {
+            throw new InvalidStateTransitionException(
+                    "Work was delivered in the meantime. Current status: "
+                            + contract.getStatus());
+        }
         if (disputeRepository.existsActiveDisputeByContractId(contractId)) {
             throw new InvalidStateTransitionException(
                     "An active dispute already exists for this contract");
