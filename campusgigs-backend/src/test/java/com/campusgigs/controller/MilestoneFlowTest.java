@@ -51,6 +51,16 @@ class MilestoneFlowTest extends ControllerIntegrationTest {
     }
 
     @Test
+    void deliver_whileLaterMilestonePending_tellsTheClient() throws Exception {
+        deliver();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM notifications WHERE recipient_id = ? "
+                        + "AND reference_id = ? AND title = 'Milestone ready for review'",
+                Integer.class, CLIENT_ID, UUID.fromString(contractId))).isEqualTo(1);
+    }
+
+    @Test
     void acceptOneByOne_whenAllDelivered_staysInReviewThenPaysInFull() throws Exception {
         BigDecimal before = freelancerBalance();
         deliver();
